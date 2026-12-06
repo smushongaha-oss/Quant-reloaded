@@ -313,6 +313,7 @@ function setConn(c,txt){conn=c;var p=$('pill');p.className='pill '+c;p.textConte
 function noteTxt(){var n=0;SYMS.forEach(function(s){if(M[s[0]].ready)n++});
   $('note').textContent=(mode==='paper'?'Paper account on live Deriv ticks. No real orders are sent. ':mode==='demo'?'Deriv demo account: orders go to your practice account. ':'LIVE: real orders go to your Deriv account. ')+n+' of '+SYMS.length+' markets loaded.'}
 function resetPanel(){$('tState').className='ob no';$('tState').textContent='WAITING';$('tName').textContent='-';$('tDir').textContent='-';$('tPnl').textContent='';['tEn','tEx','tSl','tSz','tWhy','tXw'].forEach(function(i){$(i).textContent='-'});$('spark').setAttribute('points','');$('sparkD').setAttribute('cx',-10);$('liveT').textContent='';$('livePct').textContent=''}
+function resetAgents(){['rug','siz','exe','log','eq'].forEach(function(a){bd(a,a==='rug'?'PASS':a==='exe'?'FLAT':'IDLE')});bd('scan','SCAN');act('');$('v-scan').textContent='next -';$('v-exe').textContent='-';$('v-siz').textContent='-';$('v-rug').textContent='-';$('m-s').textContent='-';$('m-ss').textContent='waiting';$('exeT').textContent='FLAT';$('exeG').setAttribute('opacity',0);$('rugT').textContent='-';$('v-log').textContent='line #'+st.lines;$('v-eq').textContent=money(st.bal)+' \u00b7 '+st.closes+' closes'}
 function restoreLog(){$('logR').innerHTML='';$('tailL').innerHTML='';st.log.slice(-5).forEach(function(e){logRow(e,false)});st.log.slice(-4).forEach(tailAdd)}
 
 /* ---------- indicators ---------- */
@@ -530,7 +531,7 @@ $('mode').addEventListener('change',function(){
   var nm=this.value;if(nm===mode)return;
   if(open.length){this.value=mode;setBr('Close the open positions before switching account.','err');return}
   brDrop();save();mode=nm;st=load(mode)||blank(mode==='paper'?1000:0);dayRoll();
-  $('risk').value=String(st.risk);feat=null;queue=[];restoreLog();resetPanel();renderStats();syncModeUi();
+  $('risk').value=String(st.risk);feat=null;queue=[];restoreLog();resetPanel();resetAgents();renderStats();syncModeUi();try{if(mode!=='live')localStorage.setItem('gbd_mode',mode);else localStorage.removeItem('gbd_mode')}catch(e){}
   chip(mode==='paper'?'PAPER ACCOUNT':'MODE · '+mode.toUpperCase()+', NOT CONNECTED','a')});
 $('bConn').addEventListener('click',brConnect);
 $('bAll').addEventListener('click',function(){open.slice().forEach(function(p){if(p.live)sellNow(p,'closed by you');else closePos(p,p.m.px,'closed by you')})});
@@ -554,6 +555,7 @@ setInterval(chips,2000);
 syncModeUi();restoreLog();resetPanel();renderStats();chips();chip('SCANNER · WATCHING '+SYMS.length+' MARKETS','a');
 $('v-eq').textContent=money(st.bal)+' · '+st.closes+' closes';
 connect();
+try{if(localStorage.getItem('gbd_mode')==='demo'){$('mode').value='demo';$('mode').dispatchEvent(new Event('change'));if($('app').value&&$('tok').value)brConnect()}}catch(e){}
 window.__gbd={st:function(){return st},open:function(){return open},M:M,br:br,mode:function(){return mode}};
 })();
 </script>
