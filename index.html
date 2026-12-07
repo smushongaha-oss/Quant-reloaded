@@ -251,7 +251,7 @@ svg.fl text{font-family:var(--mono)}
   </div>
   <div class="acct">
     <div class="ar"><label for="mode">Account</label><select id="mode"><option value="paper">Paper (simulated)</option><option value="demo">Deriv demo</option><option value="live">Deriv live (real money)</option></select><span class="brst" id="brSt"></span></div>
-    <div class="ar"><label for="tfSel">Candles</label><select id="tfSel"><option value="60">1 min</option><option value="300">5 min</option></select><label for="stopSel">Stop (ATR)</label><select id="stopSel"><option>1</option><option>1.2</option><option>1.5</option><option>2</option><option>3</option></select><label for="tpSel">Target (R)</label><select id="tpSel"><option>1</option><option>1.5</option><option>2</option><option>3</option></select><label for="slUsd">Stop loss $</label><select id="slUsd"><option value="0">Off (use risk %)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="tpUsd">Take profit $</label><select id="tpUsd"><option value="0">Off (use R)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="rfMin">Rise/Fall length</label><select id="rfMin"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option></select><label class="chk"><input type="checkbox" id="strongChk"> strong close only</label><span class="brst" id="cfgNote"></span></div>
+    <div class="ar"><label for="modeSel">Signal</label><select id="modeSel"><option value="follow">Follow breakout</option><option value="fade">Fade breakout</option></select><label for="tfSel">Candles</label><select id="tfSel"><option value="60">1 min</option><option value="300">5 min</option></select><label for="stopSel">Stop (ATR)</label><select id="stopSel"><option>1</option><option>1.2</option><option>1.5</option><option>2</option><option>3</option></select><label for="tpSel">Target (R)</label><select id="tpSel"><option>1</option><option>1.5</option><option>2</option><option>3</option></select><label for="slUsd">Stop loss $</label><select id="slUsd"><option value="0">Off (use risk %)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="tpUsd">Take profit $</label><select id="tpUsd"><option value="0">Off (use R)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="rfMin">Rise/Fall length</label><select id="rfMin"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option></select><label class="chk"><input type="checkbox" id="strongChk"> strong close only</label><span class="brst" id="cfgNote"></span></div>
     <div class="ar" id="brBox" hidden>
       <label for="app">App ID</label><input id="app" inputmode="numeric" autocomplete="off" size="8" placeholder="1089">
       <label for="tok">API token</label><input id="tok" type="password" autocomplete="off" size="18" placeholder="Read + Trade scopes">
@@ -274,10 +274,10 @@ var $=function(i){return document.getElementById(i)};
 var EPS=['wss://ws.derivws.com/websockets/v3?app_id=1089','wss://ws.binaryws.com/websockets/v3?app_id=1089','wss://api.derivws.com/trading/v1/options/ws/public'];
 var SYMS=[['1HZ10V','V10 1s'],['1HZ75V','V75 1s'],['frxEURUSD','EUR/USD'],['frxGBPUSD','GBP/USD'],['frxUSDJPY','USD/JPY'],['frxAUDUSD','AUD/USD'],['frxXAUUSD','GOLD/USD'],['cryBTCUSD','BTC/USD'],['cryETHUSD','ETH/USD']];
 var BREAK_N=30,ATR_N=14,CHASE=0.35,MAX_OPEN=3,DAY_LOSS=0.03,KEYS={paper:'gbd_v1',demo:'gbd_demo',live:'gbd_live'},FALL=[10,20,30,50,100,200,300,500,750,1000],B0='https://api.derivws.com/trading/v1/options/accounts';
-var cfg={tf:60,stop:1.2,tp:2,strong:1,bars:20,tpUsd:0,slUsd:0,rfMin:5},P={};
+var cfg={tf:60,stop:1.2,tp:2,strong:1,bars:20,tpUsd:0,slUsd:0,rfMin:5,mode:'follow'},P={};
 try{var _c=JSON.parse(localStorage.getItem('gbd_cfg'));if(_c){cfg=Object.assign(cfg,_c.cfg||{});P=_c.P||{}}}catch(e){}
 function saveCfg(){try{localStorage.setItem('gbd_cfg',JSON.stringify({cfg:cfg,P:P}))}catch(e){}}
-function par(sym){var o=P[sym]||{};return{stop:o.stop||cfg.stop,tp:o.tp||cfg.tp,on:o.on!==false}}
+function par(sym){var o=P[sym]||{};return{stop:o.stop||cfg.stop,tp:o.tp||cfg.tp,on:o.on!==false,mode:o.mode||cfg.mode}}
 function tpl(p){return p.fixTp?'$'+(+p.fixTp).toFixed(2):p.tpR+'R'}
 function tstop(){return cfg.bars*cfg.tf}
 var M={},bySym={};
@@ -357,7 +357,7 @@ function onClose(m){
 function pump(){
   if(busy)return;var q;while(queue.length){q=queue.shift();if(Date.now()-q.at<90000)break;q=null}
   if(!q)return;busy=true;
-  var nm=q.m.name,side=q.dir>0?'LONG':'SHORT';
+  var nm=q.m.name,fade=par(q.m.sym).mode==='fade';q.tdir=fade?-q.dir:q.dir;if(fade)q.why='FADE '+q.why;var side=q.tdir>0?'LONG':'SHORT';
   act('scan');bd('scan','SCAN');['rug','siz','log','eq'].forEach(function(a){bd(a,a==='rug'?'PASS':'IDLE')});
   $('v-scan').textContent='flagged '+nm+' · '+(q.dir>0?'buy':'sell')+' · '+q.spike.toFixed(1)+'×';chip('SCANNER · FLAGGED '+nm+' '+side,'a');$('rugT').textContent='-';$('rugC').setAttribute('stroke','#c98b99');
   later(function(){
@@ -371,11 +371,11 @@ function pump(){
       if(hit){st.skip++;$('v-siz').textContent='skipped '+nm;$('m-s').textContent='skip';$('m-ss').textContent='no order';chip('SIZER · SKIPPED '+nm,'i');addLog('SKIP',nm,hit,'no order','dim');renderStats();return done()}
       var rl=cfg.slUsd>0?'fixed '+money(cfg.slUsd)+' stop':(st.risk*100).toFixed(1)+'% risk';$('v-siz').textContent=cfg.slUsd>0?rl:(st.risk*100).toFixed(1)+'% of '+money(eq());$('m-s').textContent=cfg.slUsd>0?money(cfg.slUsd)+' stop':rl;$('m-ss').textContent=money(riskAmt);chip('SIZER · SIZED '+nm+' · '+rl.toUpperCase(),'i');
       later(function(){
-        act('exe');px=q.m.px;var ran=q.dir*(px-q.close)/q.atr;
+        act('exe');px=q.m.px;var ran=q.tdir*(px-q.close)/q.atr;
         if(ran>CHASE){st.skip++;bd('exe','FLAT');chip('EXECUTOR · SKIPPED '+nm,'');addLog('SKIP',nm,'price ran '+ran.toFixed(2)+' ATR past the signal','no order','dim');renderStats();return done()}
-        var p={m:q.m,dir:q.dir,entry:px,sl:px-q.dir*sd,tp:px+q.dir*pr.tp*sd,stopA:pr.stop,tpR:pr.tp,qty:notional/px,risk:riskAmt,notional:notional,te:tickEpoch,t0:Date.now(),why:q.why,sd:sd,name:nm,live:mode!=='paper'};
+        var p={m:q.m,dir:q.tdir,entry:px,sl:px-q.tdir*sd,tp:px+q.tdir*pr.tp*sd,stopA:pr.stop,tpR:pr.tp,qty:notional/px,risk:riskAmt,notional:notional,te:tickEpoch,t0:Date.now(),why:q.why,sd:sd,name:nm,live:mode!=='paper'};
         p.fixTp=cfg.tpUsd>0?cfg.tpUsd:0;
-        if(p.fixTp&&!p.live){p.tp=px+q.dir*(cfg.tpUsd/p.qty);p.tpR=cfg.tpUsd/riskAmt}
+        if(p.fixTp&&!p.live){p.tp=px+q.tdir*(cfg.tpUsd/p.qty);p.tpR=cfg.tpUsd/riskAmt}
         if(p.live)return placeLive(p,q,side,done);
         enter(p,side);
         done();
@@ -412,7 +412,7 @@ function placeLive(p,q,side,done){
     if(err){var mm=String(err).match(/accepts?\s*:?\s*([\d][\d,\s.]*)/i);if(mm){var l=mm[1].split(/[,\s]+/).map(function(x){return parseInt(x,10)}).filter(function(n){return n>0});if(l.length)br.mr[p.m.sym]=l}
       skipLive(q,'Deriv refused: '+String(err).slice(0,90));return done()}
     p.cid=buy.contract_id;p.t0=Date.now();p.te=tickEpoch;enter(p,side);done()};
-  try{br.ws.send(JSON.stringify({buy:1,price:r2(stake*1.05+.1),req_id:id,parameters:{amount:stake,basis:'stake',contract_type:q.dir>0?'MULTUP':'MULTDOWN',currency:br.cur,multiplier:mu,underlying_symbol:p.m.sym,limit_order:{take_profit:tp,stop_loss:sl}}}))}
+  try{br.ws.send(JSON.stringify({buy:1,price:r2(stake*1.05+.1),req_id:id,parameters:{amount:stake,basis:'stake',contract_type:q.tdir>0?'MULTUP':'MULTDOWN',currency:br.cur,multiplier:mu,underlying_symbol:p.m.sym,limit_order:{take_profit:tp,stop_loss:sl}}}))}
   catch(e){fin=true;clearTimeout(to);skipLive(q,'could not send the order');done()}
 }
 function durSec(t){var m=/^(\d+)([smhd])$/.exec(String(t||''));return m?(+m[1])*{s:1,m:60,h:3600,d:86400}[m[2]]:0}
@@ -430,7 +430,7 @@ function placeRF(p,q,side,done){
   br.pend[id]=function(err,buy){if(fin)return;fin=true;clearTimeout(to);
     if(err){skipLive(q,'Deriv refused: '+String(err).slice(0,90));return done()}
     p.cid=buy.contract_id;p.payout=+buy.payout||0;p.t0=Date.now();p.te=tickEpoch;enter(p,side);done()};
-  try{br.ws.send(JSON.stringify({buy:1,price:stake,req_id:id,parameters:{amount:stake,basis:'stake',contract_type:q.dir>0?'CALL':'PUT',currency:br.cur,duration:dv,duration_unit:unit,underlying_symbol:p.m.sym}}))}
+  try{br.ws.send(JSON.stringify({buy:1,price:stake,req_id:id,parameters:{amount:stake,basis:'stake',contract_type:q.tdir>0?'CALL':'PUT',currency:br.cur,duration:dv,duration_unit:unit,underlying_symbol:p.m.sym}}))}
   catch(e){fin=true;clearTimeout(to);skipLive(q,'could not send the order');done()}
 }
 function sellNow(p,why){if(p.selling)return;p.selling=why;if(br.ws&&br.ws.readyState===1&&p.cid){try{br.ws.send(JSON.stringify({sell:p.cid,price:0,req_id:++br.rid}))}catch(e){}}}
@@ -519,7 +519,7 @@ function clearAll(keepQ){timers.forEach(function(t){clearTimeout(t);clearInterva
 function histAll(){var w=ws;if(!w||w.readyState!==1)return;SYMS.forEach(function(s,i){setTimeout(function(){if(w.readyState===1)try{w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:150,end:'latest',granularity:cfg.tf,style:'candles',req_id:i+1}))}catch(e){}},i*140)})}
 function setTF(v){cfg.tf=v;SYMS.forEach(function(s){var m=M[s[0]];m.C=[];m.f=null;m.ready=false;m.cool=0});saveCfg();histAll();noteTxt()}
 function cfgUi(){$('tfSel').value=String(cfg.tf);$('stopSel').value=String(cfg.stop);$('tpSel').value=String(cfg.tp);$('strongChk').checked=!!cfg.strong;
-  $('tpUsd').value=String(cfg.tpUsd||0);$('rfMin').value=String(cfg.rfMin||5);$('slUsd').value=String(cfg.slUsd||0);var n=Object.keys(P).length,t=n?'Per-market settings from the backtest are active ('+n+' markets). ':'';
+  $('tpUsd').value=String(cfg.tpUsd||0);$('modeSel').value=cfg.mode||'follow';$('rfMin').value=String(cfg.rfMin||5);$('slUsd').value=String(cfg.slUsd||0);var n=Object.keys(P).length,t=n?'Per-market settings from the backtest are active ('+n+' markets). ':'';
   if(cfg.tpUsd>0){var rk=cfg.slUsd>0?cfg.slUsd:eq()*st.risk;if(mode!=='paper'&&!(cfg.slUsd>0))rk=Math.min(rk,+$('maxStake').value||10);if(rk>0)t+='Target $'+cfg.tpUsd.toFixed(2)+' against a stop near '+money(rk)+' needs about '+Math.round(100*rk/(rk+cfg.tpUsd))+'% winning trades to break even. ';t+='The backtest ignores the dollar target.'}
   $('cfgNote').textContent=t}
 $('tfSel').addEventListener('change',function(){if(open.length){this.value=String(cfg.tf);return}setTF(+this.value)});
@@ -527,6 +527,7 @@ $('stopSel').addEventListener('change',function(){cfg.stop=+this.value;P={};save
 $('tpSel').addEventListener('change',function(){cfg.tp=+this.value;P={};saveCfg();cfgUi()});
 $('slUsd').addEventListener('change',function(){cfg.slUsd=+this.value;saveCfg();cfgUi()});
 $('rfMin').addEventListener('change',function(){cfg.rfMin=+this.value;saveCfg()});
+$('modeSel').addEventListener('change',function(){cfg.mode=this.value;P={};saveCfg();cfgUi()});
 $('tpUsd').addEventListener('change',function(){cfg.tpUsd=+this.value;saveCfg();cfgUi()});
 $('maxStake').addEventListener('change',cfgUi);
 $('strongChk').addEventListener('change',function(){cfg.strong=this.checked?1:0;saveCfg()});
@@ -545,16 +546,16 @@ function sigAt(C,i){
   if(a<0.5*avg)return null;
   return{i:i,dir:dir,atr:a}
 }
-function simR(C,sg,stop,tp,cost,lo,hi){
+function simR(C,sg,stop,tp,cost,lo,hi,mode){
   var out=[],busy=-1,last=-1e9,n=C.length;
   sg.forEach(function(s){
     if(s.i<lo||s.i>=hi||s.i<=busy||s.i-last<6)return;last=s.i;
-    var e=C[s.i].c,sd=stop*s.atr,sl=e-s.dir*sd,tg=e+s.dir*tp*sd,end=Math.min(n-1,s.i+cfg.bars),R0=null,j;
+    var dr=mode==='fade'?-s.dir:s.dir,e=C[s.i].c,sd=stop*s.atr,sl=e-dr*sd,tg=e+dr*tp*sd,end=Math.min(n-1,s.i+cfg.bars),R0=null,j;
     for(j=s.i+1;j<=end;j++){
-      var hs=s.dir>0?C[j].l<=sl:C[j].h>=sl,ht=s.dir>0?C[j].h>=tg:C[j].l<=tg;
+      var hs=dr>0?C[j].l<=sl:C[j].h>=sl,ht=dr>0?C[j].h>=tg:C[j].l<=tg;
       if(hs){R0=-1;break}if(ht){R0=tp;break}
     }
-    if(R0===null){j=end;R0=s.dir*(C[j].c-e)/sd}
+    if(R0===null){j=end;R0=dr*(C[j].c-e)/sd}
     busy=j;out.push(R0-cost/100*e/sd)})
   return out}
 function stat(r){var n=r.length,w=0,s=0,gp=0,gl=0;r.forEach(function(x){s+=x;if(x>0){w++;gp+=x}else gl-=x});return{n:n,win:n?w/n:0,exp:n?s/n:0,pf:gl?gp/gl:(gp?99:0)}}
@@ -567,13 +568,13 @@ function btStart(){
   var w=ws;SYMS.forEach(function(s,i){setTimeout(function(){if(w.readyState===1)try{w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:5000,end:'latest',granularity:cfg.tf,style:'candles',req_id:2000+i}))}catch(e){}},i*500)});
   clearTimeout(BT.timer);BT.timer=setTimeout(function(){if($('btRun').disabled&&Object.keys(BT.data).length){BT.want=0;btRun()}else if($('btRun').disabled){$('btRun').disabled=false;$('btNote').textContent='No data came back. Try again.'}},SYMS.length*500+25000)}
 function btRun(){
-  clearTimeout(BT.timer);var cost=+$('btCost').value||0,rows=[],STOPS=[1,1.5,2,3],TPS=[1,1.5,2,3];
+  clearTimeout(BT.timer);var cost=+$('btCost').value||0,rows=[],STOPS=[1,1.5,2,3],TPS=[0.5,1,1.5,2,3];
   SYMS.forEach(function(s){
     var C=BT.data[s[0]];if(!C||C.length<400){rows.push({sym:s[0],name:s[1],bad:1});return}
     var sg=[];for(var i=60;i<C.length-1;i++){var x=sigAt(C,i);if(x)sg.push(x)}
-    var n=C.length,cut=Math.floor(n*.7),cur=stat(simR(C,sg,cfg.stop,cfg.tp,cost,60,n)),best=null;
-    STOPS.forEach(function(a){TPS.forEach(function(b){var r=stat(simR(C,sg,a,b,cost,60,cut));if(r.n>=15&&(!best||r.exp>best.is.exp))best={stop:a,tp:b,is:r}})});
-    var oos=best?stat(simR(C,sg,best.stop,best.tp,cost,cut,n)):null;
+    var n=C.length,cut=Math.floor(n*.7),cur=stat(simR(C,sg,cfg.stop,cfg.tp,cost,60,n,cfg.mode)),best=null;
+    ['follow','fade'].forEach(function(md){STOPS.forEach(function(a){TPS.forEach(function(b){var r=stat(simR(C,sg,a,b,cost,60,cut,md));if(r.n>=15&&(!best||r.exp>best.is.exp))best={stop:a,tp:b,mode:md,is:r}})})});
+    var oos=best?stat(simR(C,sg,best.stop,best.tp,cost,cut,n,best.mode)):null;
     rows.push({sym:s[0],name:s[1],n:n,cur:cur,best:best,oos:oos,keep:!!(oos&&oos.n>=25&&oos.exp>0.1&&best.is.exp>0)})});
   BT.rec=rows;$('btRun').disabled=false;$('btApply').disabled=false;btRender(rows,cost)}
 function pc(v){return(v*100).toFixed(0)+'%'}function xr(v){return(v>=0?'+':'')+v.toFixed(2)+'R'}
@@ -584,13 +585,13 @@ function btRender(rows,cost){
     if(r.bad){h+='<tr><td>'+esc(r.name)+'</td><td colspan="8">no data</td></tr>';return}
     if(r.keep)any=true;
     h+='<tr><td><b>'+esc(r.name)+'</b></td><td>'+r.cur.n+'</td><td>'+pc(r.cur.win)+'</td><td class="'+(r.cur.exp>0?'g':'r')+'">'+xr(r.cur.exp)+'</td>'+
-      (r.best?'<td>stop '+r.best.stop+' / target '+r.best.tp+'R</td><td>'+r.oos.n+'</td><td>'+pc(r.oos.win)+'</td><td class="'+(r.oos.exp>0?'g':'r')+'">'+xr(r.oos.exp)+'</td>':'<td colspan="4">too few signals</td>')+
+      (r.best?'<td>'+r.best.mode+', stop '+r.best.stop+' / target '+r.best.tp+'R</td><td>'+r.oos.n+'</td><td>'+pc(r.oos.win)+'</td><td class="'+(r.oos.exp>0?'g':'r')+'">'+xr(r.oos.exp)+'</td>':'<td colspan="4">too few signals</td>')+
       '<td><span class="vd '+(r.keep?'k':'o')+'">'+(r.keep?'KEEP':'OFF')+'</span></td></tr>'});
   $('btT').innerHTML=h+'</tbody>';
   $('btNote').textContent=(cfg.tf/60)+'m candles, cost '+cost+'% of position per trade';
   $('btH').textContent=any?'KEEP means the best settings from the old 70% also made money on the newer 30%, which the search never saw. That is a hint, not a promise. Press Apply to use these settings and switch the other markets off.':'No market made money on the newer 30% with settings picked from the older 70%. On this data the strategy shows no edge. Applying turns every market off, so the bot only watches.'}
 $('btRun').addEventListener('click',btStart);
-$('btApply').addEventListener('click',function(){if(!BT.rec)return;P={};BT.rec.forEach(function(r){if(r.bad)return;P[r.sym]=r.keep?{stop:r.best.stop,tp:r.best.tp,on:true}:{on:false}});saveCfg();cfgUi();$('btNote').textContent='Applied. '+BT.rec.filter(function(r){return r.keep}).length+' markets on.'});
+$('btApply').addEventListener('click',function(){if(!BT.rec)return;P={};BT.rec.forEach(function(r){if(r.bad)return;P[r.sym]=r.keep?{stop:r.best.stop,tp:r.best.tp,mode:r.best.mode,on:true}:{on:false}});saveCfg();cfgUi();$('btNote').textContent='Applied. '+BT.rec.filter(function(r){return r.keep}).length+' markets on.'});
 
 /* ---------- Deriv account (demo / live): REST account list -> REST OTP -> authenticated socket ---------- */
 function setBr(t,c){var e=$('brSt');e.textContent=t;e.className='brst '+(c||'')}
@@ -620,17 +621,22 @@ async function brConnect(){
     w.onopen=function(){w.send(JSON.stringify({balance:1,subscribe:1}))};
     w.onmessage=brMsg;
     w.onerror=function(){if(my===br.gen)setBr('Connection to Deriv failed.','err')};
-    w.onclose=function(){clearTimeout(to);if(my===br.gen){br.ok=false;setBr('Connection to Deriv closed. Press Connect to reconnect. Open contracts keep their stop and target on Deriv.','err')}};
-  }catch(err){if(my===br.gen)setBr(String(err&&err.message||err),'err')}
+    w.onclose=function(){clearTimeout(to);if(my!==br.gen)return;br.ok=false;brRetry()};
+  }catch(err){if(my===br.gen){setBr(String(err&&err.message||err),'err');if(!/HTTP 4\d\d|account on this token|Timed out/.test(String(err&&err.message||err)))brRetry()}}
   finally{$('bConn').disabled=false}
 }
+function brRetry(){
+  br.tries=(br.tries||0)+1;
+  if(br.tries>12){setBr('Could not reconnect after 12 tries. Press Connect. Open contracts keep their stop and target on Deriv.','err');return}
+  var d=Math.min(30000,2000*Math.pow(1.5,br.tries-1)),g=br.gen;setBr('Connection lost, reconnecting in '+Math.round(d/1000)+'s (try '+br.tries+')...','err');
+  setTimeout(function(){if(g===br.gen&&mode!=='paper'&&!br.ok)brConnect(true)},d)}
 function brMsg(ev){
   var d;try{d=JSON.parse(ev.data)}catch(e){return}
   if(d.error){var f=br.pend[d.req_id];if(f){delete br.pend[d.req_id];f(d.error.message||'error');return}
     var er=d.echo_req||{};if(er.contracts_for){br.mr[er.contracts_for]=null;return}
     if(!br.ok)setBr(String(d.error.message||'Deriv error').slice(0,120),'err');return}
   if(d.msg_type==='balance'&&d.balance){
-    var first=!br.ok;br.bal=+d.balance.balance;br.cur=d.balance.currency||'USD';br.ok=true;
+    var first=!br.ok;if(first)br.tries=0;br.bal=+d.balance.balance;br.cur=d.balance.currency||'USD';br.ok=true;
     if(mode!=='paper'){st.bal=br.bal;if(!st.start){st.start=br.bal;st.dayStart=br.bal+0}renderStats()}
     if(first){setBr('Connected to '+mode.toUpperCase()+' account '+br.id+' · '+br.cur+' '+br.bal.toFixed(2),'ok');
       var w=br.ws;try{w.send(JSON.stringify({proposal_open_contract:1,subscribe:1}))}catch(e){}
@@ -653,7 +659,7 @@ $('mode').addEventListener('change',function(){
   brDrop();save();mode=nm;st=load(mode)||blank(mode==='paper'?1000:0);dayRoll();
   $('risk').value=String(st.risk);feat=null;queue=[];restoreLog();resetPanel();resetAgents();renderStats();syncModeUi();try{if(mode!=='live')localStorage.setItem('gbd_mode',mode);else localStorage.removeItem('gbd_mode')}catch(e){}
   chip(mode==='paper'?'PAPER ACCOUNT':'MODE · '+mode.toUpperCase()+', NOT CONNECTED','a')});
-$('bConn').addEventListener('click',brConnect);
+$('bConn').addEventListener('click',function(){br.tries=0;brConnect()});
 $('bAll').addEventListener('click',function(){open.slice().forEach(function(p){if(p.live)sellNow(p,'closed by you');else closePos(p,p.m.px,'closed by you')})});
 try{var sa=localStorage.getItem('gbd_app'),sk=localStorage.getItem('gbd_tok');if(sa)$('app').value=sa;if(sk){$('tok').value=sk;$('remember').checked=true}}catch(e){}
 /* ---------- controls + boot ---------- */
