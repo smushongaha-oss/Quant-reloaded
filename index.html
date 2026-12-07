@@ -140,10 +140,20 @@ svg.fl text{font-family:var(--mono)}
 .ctl select{font:600 11.5px var(--mono);border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:6px 8px}
 .ctl select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .ctl>div{align-items:center}
+[hidden]{display:none!important}
+.pill.mode{margin-left:8px;color:var(--mute);background:var(--soft);border-color:var(--line)}.pill.mode.demo{color:var(--blue);background:var(--blue-bg);border-color:#bcd2f6}.pill.mode.live{color:#fff;background:var(--red);border-color:var(--red);font-weight:700}
+.bar .pill:first-of-type{margin-left:auto}
+.acct{border-top:1px solid var(--line);padding:12px 22px;display:flex;flex-direction:column;gap:10px;background:#fbfbfc}
+.acct .ar{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:center}
+.acct label{font:600 11px var(--mono);color:var(--mute)}.acct label.chk{display:flex;gap:6px;align-items:center;font-weight:500}.acct label.warn{color:var(--red);font-weight:600}
+.acct input[type=text],.acct input[type=password],.acct input[type=number],.acct input:not([type]),.acct input[inputmode]{font:12px var(--mono);border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:7px 9px;min-width:0;max-width:100%}
+.acct input:focus-visible,.acct select:focus-visible,.acct button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.acct select,.acct button{font:600 11.5px var(--mono);border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:7px 10px}.acct button{cursor:pointer}.acct button:disabled{opacity:.5;cursor:default}
+.brst{font:11.5px var(--mono);color:var(--mute);overflow-wrap:anywhere;min-width:0}.brst.ok{color:var(--green)}.brst.err{color:var(--red)}
 </style>
 
 <div class="win">
-  <div class="bar"><i></i><i></i><i></i><span class="t">Grok Bot Terminal — Deriv live · six agents · log first</span><span class="pill connecting" id="pill">connecting</span></div>
+  <div class="bar"><i></i><i></i><i></i><span class="t">Grok Bot Terminal — Deriv live · six agents · log first</span><span class="pill connecting" id="pill">connecting</span><span class="pill mode paper" id="mpill">PAPER</span></div>
   <div class="head">
     <button class="face" id="face" type="button" aria-label="Pause or resume the night"><b></b><b></b></button>
     <div>
@@ -166,7 +176,7 @@ svg.fl text{font-family:var(--mono)}
       <div class="ag c-scan" id="a-scan"><div class="r1"><span class="ic"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="4" fill="#c47a1d"/><rect x="7" y="7" width="1.8" height="6" rx=".9" fill="#fff"/><rect x="11.2" y="7" width="1.8" height="6" rx=".9" fill="#fff"/></svg></span><h3>SCANNER<small>breakouts + range spikes</small></h3><span class="bd" id="b-scan">SCAN</span></div><div class="q">flags only, never trades</div><div class="v" id="v-scan">next -</div></div>
       <div class="ag c-rug" id="a-rug"><div class="r1"><span class="ic"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 3 20 19H2z" fill="#a53a4f"/><rect x="10" y="8.5" width="2" height="5" rx="1" fill="#fff"/><circle cx="11" cy="15.8" r="1.1" fill="#fff"/></svg></span><h3>RISK CHECK<small>filters weak setups</small></h3><span class="bd" id="b-rug">PASS</span></div><div class="q">nothing executes before a pass</div><div class="v" id="v-rug">-</div></div>
       <div class="ag c-siz" id="a-siz"><div class="r1"><span class="ic"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 1.5 20.5 11 11 20.5 1.5 11z" fill="#2a2f9e"/><rect x="8" y="8.5" width="1.8" height="5" rx=".9" fill="#fff"/><rect x="12.2" y="8.5" width="1.8" height="5" rx=".9" fill="#fff"/></svg></span><h3>SIZER<small>sizes from account equity</small></h3><span class="bd" id="b-siz">IDLE</span></div><div class="q">never trades a fixed ticket</div><div class="v" id="v-siz">-</div></div>
-      <div class="ag c-exe" id="a-exe"><div class="r1"><span class="ic"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="5" fill="#1f8a5b"/><rect x="7" y="7" width="1.8" height="6" rx=".9" fill="#fff"/><rect x="11.2" y="7" width="1.8" height="6" rx=".9" fill="#fff"/></svg></span><h3>EXECUTOR<small>paper fills on live ticks</small></h3><span class="bd" id="b-exe">FLAT</span></div><div class="q">max chase 0.35 ATR</div><div class="v" id="v-exe">-</div></div>
+      <div class="ag c-exe" id="a-exe"><div class="r1"><span class="ic"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="5" fill="#1f8a5b"/><rect x="7" y="7" width="1.8" height="6" rx=".9" fill="#fff"/><rect x="11.2" y="7" width="1.8" height="6" rx=".9" fill="#fff"/></svg></span><h3>EXECUTOR<small>fills at live Deriv prices</small></h3><span class="bd" id="b-exe">FLAT</span></div><div class="q">max chase 0.35 ATR</div><div class="v" id="v-exe">-</div></div>
       <div class="ag c-log" id="a-log"><div class="r1"><span class="ic"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M11 2 19 6.5v9L11 20 3 15.5v-9z" fill="#c47a1d"/><rect x="8" y="8.5" width="1.8" height="5" rx=".9" fill="#fff"/><rect x="12.2" y="8.5" width="1.8" height="5" rx=".9" fill="#fff"/></svg></span><h3>LOGGER<small>writes every decision</small></h3><span class="bd" id="b-log">IDLE</span></div><div class="q">no trade without a reason</div><div class="v" id="v-log">line #0</div></div>
       <div class="ag c-eq" id="a-eq"><div class="r1"><span class="ic"><svg width="20" height="22" viewBox="0 0 20 22"><path d="M10 1C10 1 3 9 3 14a7 7 0 0014 0C17 9 10 1 10 1z" fill="#1f6feb"/><rect x="6.8" y="11.5" width="1.8" height="4.4" rx=".9" fill="#fff"/><rect x="11.2" y="11.5" width="1.8" height="4.4" rx=".9" fill="#fff"/></svg></span><h3>EQUITY<small>balance + curve</small></h3><span class="bd" id="b-eq">IDLE</span></div><div class="q">updates on every close</div><div class="v" id="v-eq">$133.70 · 0 closes</div></div>
       <div class="ag you"><div class="r1"><span class="ic"><svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="#15171c"/><rect x="8.6" y="9.5" width="2.2" height="7" rx="1.1" fill="#fff"/><rect x="15.2" y="9.5" width="2.2" height="7" rx="1.1" fill="#fff"/></svg></span><h3>YOU<small>reads the log in the morning</small></h3><span class="bd" style="color:var(--ink);border-color:var(--ink);background:#fff">READING</span></div><div class="q" style="color:var(--ink)">stopped asking, started reading</div><div class="v" id="v-you">0 lines to read</div></div>
@@ -219,7 +229,7 @@ svg.fl text{font-family:var(--mono)}
         <div class="rh"><span>Result · start vs now</span><span id="since" style="text-transform:none;letter-spacing:0">since now</span></div>
         <div class="row"><span>Start</span><div class="trk gray"><i></i></div><b id="startV">$133.70</b></div>
         <div class="row"><span>Now</span><div class="trk"><i id="nowBar" style="width:1%"></i></div><b id="nowV">$133.70</b></div>
-        <div class="wl"><span id="wlT">0 W / 0 L</span><em>paper fills on live Deriv ticks</em></div>
+        <div class="wl"><span id="wlT">0 W / 0 L</span><em>trades follow live Deriv prices</em></div>
       </div>
 
       <div class="sec log">
@@ -228,9 +238,20 @@ svg.fl text{font-family:var(--mono)}
       </div>
     </section>
   </div>
+  <div class="acct">
+    <div class="ar"><label for="mode">Account</label><select id="mode"><option value="paper">Paper (simulated)</option><option value="demo">Deriv demo</option><option value="live">Deriv live (real money)</option></select><span class="brst" id="brSt"></span></div>
+    <div class="ar" id="brBox" hidden>
+      <label for="app">App ID</label><input id="app" inputmode="numeric" autocomplete="off" size="8" placeholder="1089">
+      <label for="tok">API token</label><input id="tok" type="password" autocomplete="off" size="18" placeholder="Read + Trade scopes">
+      <label for="maxStake">Max stake $</label><input id="maxStake" type="number" min="1" step="1" value="10">
+      <label class="chk"><input type="checkbox" id="remember"> remember on this device</label>
+      <button id="bConn" type="button">Connect</button>
+    </div>
+    <div class="ar" id="liveBox" hidden><label class="chk warn"><input type="checkbox" id="liveOk"> I understand live orders use real money and I can lose it</label><label for="liveWord">Type LIVE</label><input id="liveWord" autocomplete="off" size="5"></div>
+  </div>
   <div class="ctl">
     <span id="note">Paper account on live Deriv ticks. No real orders are sent.</span>
-    <div><label for="risk">Risk</label><select id="risk"><option value="0.005">0.5%</option><option value="0.01">1%</option><option value="0.02">2%</option></select><label for="bstart">Reset to</label><select id="bstart"><option value="100">$100</option><option value="1000" selected>$1,000</option><option value="10000">$10,000</option></select><button id="bPause" type="button" aria-pressed="false">Pause</button><button id="bRest" type="button">Reset account</button></div>
+    <div><label for="risk">Risk</label><select id="risk"><option value="0.005">0.5%</option><option value="0.01">1%</option><option value="0.02">2%</option></select><label for="bstart">Reset to</label><select id="bstart"><option value="100">$100</option><option value="1000" selected>$1,000</option><option value="10000">$10,000</option></select><button id="bPause" type="button" aria-pressed="false">Pause</button><button id="bAll" type="button">Close all</button><button id="bRest" type="button">Reset account</button></div>
   </div>
 </div>
 
@@ -240,7 +261,7 @@ svg.fl text{font-family:var(--mono)}
 var $=function(i){return document.getElementById(i)};
 var EPS=['wss://ws.derivws.com/websockets/v3?app_id=1089','wss://ws.binaryws.com/websockets/v3?app_id=1089','wss://api.derivws.com/trading/v1/options/ws/public'];
 var SYMS=[['R_10','V10'],['R_25','V25'],['R_50','V50'],['R_75','V75'],['R_100','V100'],['1HZ10V','V10 1s'],['1HZ25V','V25 1s'],['1HZ50V','V50 1s'],['1HZ75V','V75 1s'],['1HZ100V','V100 1s'],['frxEURUSD','EUR/USD'],['frxGBPUSD','GBP/USD'],['frxUSDJPY','USD/JPY'],['frxAUDUSD','AUD/USD'],['frxXAUUSD','GOLD/USD'],['cryBTCUSD','BTC/USD'],['cryETHUSD','ETH/USD']];
-var BREAK_N=30,ATR_N=14,STOP_ATR=1.2,TP_R=2,CHASE=0.35,MAX_OPEN=3,TIME_STOP=25*60,COOL=6*60,DAY_LOSS=0.03,KEY='gbd_v1';
+var BREAK_N=30,ATR_N=14,STOP_ATR=1.2,TP_R=2,CHASE=0.35,MAX_OPEN=3,TIME_STOP=25*60,COOL=6*60,DAY_LOSS=0.03,KEYS={paper:'gbd_v1',demo:'gbd_demo',live:'gbd_live'},FALL=[10,20,30,50,100,200,300,500,750,1000],B0='https://api.derivws.com/trading/v1/options/accounts';
 var M={},bySym={};
 SYMS.forEach(function(s){M[s[0]]={sym:s[0],name:s[1],C:[],f:null,ready:false,last:0,px:0,cool:0,err:false};});
 function money(v,sign){var a=Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});return(sign?(v<0?'-':'+'):(v<0?'-':''))+'$'+a}
@@ -251,13 +272,14 @@ function hms(d){d=d||new Date();return hhmm(d)+':'+p2(d.getSeconds())}
 function fx(v){var a=Math.abs(v);return a>=1000?v.toFixed(2):a>=100?v.toFixed(3):a>=1?v.toFixed(4):v.toFixed(5)}
 
 /* ---------- account state (paper) ---------- */
-var st,open=[],queue=[],busy=false,paused=false,feat=null,spk=[],conn='connecting',ws=null,epIx=0,gen=0,lastMsg=0,tickEpoch=0,timers=[];
-function blank(b){return{bal:b,start:b,since:Date.now(),trades:0,wins:0,losses:0,checked:0,filt:0,skip:0,lines:0,closes:0,lastPnl:null,dayKey:dkey(),dayStart:b,log:[],risk:.01}}
+var mode='paper',br={ws:null,ok:false,cur:'USD',id:'',bal:0,rid:0,mr:{},cf:{},pend:{},gen:0,ping:0},st,open=[],queue=[],busy=false,paused=false,feat=null,spk=[],conn='connecting',ws=null,epIx=0,gen=0,lastMsg=0,tickEpoch=0,timers=[];
+function blank(b){return{bal:b,start:b,since:Date.now(),trades:0,wins:0,losses:0,checked:0,filt:0,skip:0,lines:0,closes:0,lastPnl:null,dayKey:dkey(),dayStart:b,log:[],risk:.01,dayPnl:0}}
 function dkey(){var d=new Date();return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()}
-function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s.bal==='number'&&s.log)return s}catch(e){}return null}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
-st=load()||blank(1000);
-if(st.dayKey!==dkey()){st.dayKey=dkey();st.dayStart=st.bal}
+function load(md){try{var s=JSON.parse(localStorage.getItem(KEYS[md]));if(s&&typeof s.bal==='number'&&s.log)return s}catch(e){}return null}
+function save(){try{localStorage.setItem(KEYS[mode],JSON.stringify(st))}catch(e){}}
+function eq(){var s=st.bal;if(mode!=='paper')open.forEach(function(p){s+=(p.stake||0)});return s}
+st=load('paper')||blank(1000);
+function dayRoll(){if(st.dayKey!==dkey()){st.dayKey=dkey();st.dayStart=eq();st.dayPnl=0}}dayRoll();
 
 /* ---------- UI helpers ---------- */
 function act(id){['scan','rug','siz','exe','log','eq'].forEach(function(a){$('a-'+a).classList.toggle('on',a===id)})}
@@ -281,14 +303,15 @@ function syncLines(){$('tailN').textContent=st.lines+' lines';$('m-l').textConte
 function renderStats(){
   $('bal').textContent=money(st.bal);$('trs').textContent=st.trades;$('wn').textContent=st.wins;$('ls').textContent=st.losses;$('chk').textContent='checked '+st.checked;
   $('wlT').textContent=st.wins+' W / '+st.losses+' L';$('nowV').textContent=money(st.bal);$('startV').textContent=money(st.start);
-  $('nowBar').style.width=Math.max(1,Math.min(100,50*st.bal/st.start))+'%';$('nowBar').parentNode.className='trk'+(st.bal<st.start?' dn':'');
+  $('nowBar').style.width=Math.max(1,Math.min(100,50*st.bal/(st.start||1)))+'%';$('nowBar').parentNode.className='trk'+(st.bal<st.start?' dn':'');
   $('m-f').textContent=st.filt;$('m-fs').textContent='+ '+st.skip+' skipped';$('v-eq').textContent=money(st.bal)+' · '+st.closes+' closes';
   $('since').textContent='since '+new Date(st.since).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
   syncLines();
   if(st.lastPnl!==null){$('m-e').textContent=money(st.lastPnl,true);$('m-e').style.color=st.lastPnl<0?'var(--red)':'var(--green)'}else{$('m-e').textContent='-';$('m-e').style.color=''}
 }
-function setConn(c,txt){conn=c;var p=$('pill');p.className='pill '+c;p.textContent=txt;var n=0;SYMS.forEach(function(s){if(M[s[0]].ready)n++});
-  $('note').textContent='Paper account on live Deriv ticks. No real orders are sent. '+n+' of '+SYMS.length+' markets loaded.'}
+function setConn(c,txt){conn=c;var p=$('pill');p.className='pill '+c;p.textContent=txt;noteTxt()}
+function noteTxt(){var n=0;SYMS.forEach(function(s){if(M[s[0]].ready)n++});
+  $('note').textContent=(mode==='paper'?'Paper account on live Deriv ticks. No real orders are sent. ':mode==='demo'?'Deriv demo account: orders go to your practice account. ':'LIVE: real orders go to your Deriv account. ')+n+' of '+SYMS.length+' markets loaded.'}
 function resetPanel(){$('tState').className='ob no';$('tState').textContent='WAITING';$('tName').textContent='-';$('tDir').textContent='-';$('tPnl').textContent='';['tEn','tEx','tSl','tSz','tWhy','tXw'].forEach(function(i){$(i).textContent='-'});$('spark').setAttribute('points','');$('sparkD').setAttribute('cx',-10);$('liveT').textContent='';$('livePct').textContent=''}
 function restoreLog(){$('logR').innerHTML='';$('tailL').innerHTML='';st.log.slice(-5).forEach(function(e){logRow(e,false)});st.log.slice(-4).forEach(tailAdd)}
 
@@ -323,18 +346,16 @@ function pump(){
     bd('rug','PASS');$('v-rug').textContent='passed '+nm;$('rugT').textContent='PASS '+nm;chip('RISK CHECK · PASSED '+nm,'r');
     later(function(){
       act('siz');bd('siz','SIZE');
-      var px=q.m.px,sd=STOP_ATR*q.atr,riskAmt=st.bal*st.risk,notional=Math.min(riskAmt/(sd/px),st.bal*20);
+      var px=q.m.px,sd=STOP_ATR*q.atr,riskAmt=eq()*st.risk,notional=Math.min(riskAmt/(sd/px),eq()*20);
       var hit=open.filter(function(p){return p.m===q.m}).length?'already open on '+nm:open.length>=MAX_OPEN?'max '+MAX_OPEN+' positions open':null;
       if(hit){st.skip++;$('v-siz').textContent='skipped '+nm;$('m-s').textContent='skip';$('m-ss').textContent='no order';chip('SIZER · SKIPPED '+nm,'i');addLog('SKIP',nm,hit,'no order','dim');renderStats();return done()}
-      $('v-siz').textContent=(st.risk*100).toFixed(1)+'% of '+money(st.bal);$('m-s').textContent=(st.risk*100).toFixed(1)+'% risk';$('m-ss').textContent=money(riskAmt);chip('SIZER · SIZED '+nm+' · '+(st.risk*100).toFixed(1)+'% RISK','i');
+      $('v-siz').textContent=(st.risk*100).toFixed(1)+'% of '+money(eq());$('m-s').textContent=(st.risk*100).toFixed(1)+'% risk';$('m-ss').textContent=money(riskAmt);chip('SIZER · SIZED '+nm+' · '+(st.risk*100).toFixed(1)+'% RISK','i');
       later(function(){
         act('exe');px=q.m.px;var ran=q.dir*(px-q.close)/q.atr;
         if(ran>CHASE){st.skip++;bd('exe','FLAT');chip('EXECUTOR · SKIPPED '+nm,'');addLog('SKIP',nm,'price ran '+ran.toFixed(2)+' ATR past the signal','no order','dim');renderStats();return done()}
-        var p={m:q.m,dir:q.dir,entry:px,sl:px-q.dir*sd,tp:px+q.dir*TP_R*sd,qty:notional/px,risk:riskAmt,notional:notional,te:tickEpoch,t0:Date.now(),why:q.why,sd:sd,name:nm};
-        open.push(p);feat=p;spk=[0];bd('exe','LIVE');bd('log','WRITE');$('exeT').textContent='LIVE '+nm;$('exeG').setAttribute('opacity',.18);
-        $('v-exe').textContent=side+' '+nm+' · '+open.length+' open';$('liveT').textContent=nm+' live';
-        $('tState').className='ob';$('tState').textContent='OPEN';$('tName').textContent=nm;$('tDir').textContent=side;$('tEn').textContent=fx(px);$('tEx').textContent='open';$('tSl').textContent='SL '+fx(p.sl)+' · TP '+fx(p.tp);$('tSz').textContent=money(notional)+' notional';$('tWhy').textContent=q.why;$('tXw').textContent='-';
-        chip('EXECUTOR · ENTERED '+nm+' '+side,'');addLog('ENTER',nm,q.why,'risk '+money(riskAmt),'');save();
+        var p={m:q.m,dir:q.dir,entry:px,sl:px-q.dir*sd,tp:px+q.dir*TP_R*sd,qty:notional/px,risk:riskAmt,notional:notional,te:tickEpoch,t0:Date.now(),why:q.why,sd:sd,name:nm,live:mode!=='paper'};
+        if(p.live)return placeLive(p,q,side,done);
+        enter(p,side);
         done();
       },500);
     },500);
@@ -342,10 +363,41 @@ function pump(){
 }
 function later(f,ms){var t=setTimeout(f,ms);timers.push(t)}
 function done(){later(function(){busy=false;pump()},500)}
+function enter(p,side){
+  var nm=p.name;open.push(p);feat=p;spk=[0];bd('exe','LIVE');bd('log','WRITE');$('exeT').textContent='LIVE '+nm;$('exeG').setAttribute('opacity',.18);
+  $('v-exe').textContent=side+' '+nm+' \u00b7 '+open.length+' open';$('liveT').textContent=nm+' live';
+  $('tState').className='ob';$('tState').textContent='OPEN';$('tName').textContent=nm;$('tDir').textContent=side;$('tEn').textContent=fx(p.entry);$('tEx').textContent='open';$('tSl').textContent='SL '+fx(p.sl)+' \u00b7 TP '+fx(p.tp);
+  $('tSz').textContent=p.live?('stake '+money(p.stake)+' x'+p.mult):(money(p.notional)+' notional');$('tWhy').textContent=p.why;$('tXw').textContent='-';
+  chip('EXECUTOR \u00b7 ENTERED '+nm+' '+side+(p.live?' \u00b7 '+mode.toUpperCase():''),'');addLog('ENTER',nm,p.why,(p.live?'stake '+money(p.stake):'risk '+money(p.risk)),'');save();
+}
+function skipLive(q,why){st.skip++;bd('exe','FLAT');chip('EXECUTOR \u00b7 SKIPPED '+q.m.name,'');addLog('SKIP',q.m.name,why,'no order','dim');renderStats()}
+function r2(v){return Math.round(v*100)/100}
+function placeLive(p,q,side,done){
+  if(!br.ok||!br.ws||br.ws.readyState!==1){skipLive(q,'Deriv '+mode+' account not connected');return done()}
+  var rg=br.mr[p.m.sym];
+  if(rg===false){skipLive(q,'no multiplier contracts on '+p.name);return done()}
+  var list=(rg&&rg.length?rg:FALL).slice().sort(function(a,b){return b-a}),ratio=p.entry/p.sd,mu=null;
+  for(var i=0;i<list.length;i++)if(list[i]<=ratio){mu=list[i];break}
+  if(!mu){skipLive(q,'stop too tight for the lowest multiplier x'+Math.min.apply(null,list));return done()}
+  var maxS=+$('maxStake').value||10,stake=r2(p.risk*ratio/mu);
+  if(stake>maxS)stake=maxS;if(stake>st.bal*0.9)stake=r2(st.bal*0.9);
+  if(stake<1){if(st.bal<1.1){skipLive(q,'balance too low for the minimum stake');return done()}stake=1}
+  var sl=Math.min(stake,Math.max(.01,r2(stake*mu*p.sd/p.entry))),tp=r2(sl*TP_R);
+  p.stake=stake;p.mult=mu;p.risk=sl;p.slD=sl;p.tpD=tp;
+  var id=++br.rid,fin=false;
+  var to=setTimeout(function(){if(fin)return;fin=true;delete br.pend[id];skipLive(q,'no answer from Deriv, check your open positions');done()},20000);
+  br.pend[id]=function(err,buy){if(fin)return;fin=true;clearTimeout(to);
+    if(err){var mm=String(err).match(/accepts?\s*:?\s*([\d][\d,\s.]*)/i);if(mm){var l=mm[1].split(/[,\s]+/).map(function(x){return parseInt(x,10)}).filter(function(n){return n>0});if(l.length)br.mr[p.m.sym]=l}
+      skipLive(q,'Deriv refused: '+String(err).slice(0,90));return done()}
+    p.cid=buy.contract_id;p.t0=Date.now();p.te=tickEpoch;enter(p,side);done()};
+  try{br.ws.send(JSON.stringify({buy:1,price:r2(stake*1.05+.1),req_id:id,parameters:{amount:stake,basis:'stake',contract_type:q.dir>0?'MULTUP':'MULTDOWN',currency:br.cur,multiplier:mu,underlying_symbol:p.m.sym,limit_order:{take_profit:tp,stop_loss:sl}}}))}
+  catch(e){fin=true;clearTimeout(to);skipLive(q,'could not send the order');done()}
+}
+function sellNow(p,why){if(p.selling)return;p.selling=why;if(br.ws&&br.ws.readyState===1&&p.cid){try{br.ws.send(JSON.stringify({sell:p.cid,price:0,req_id:++br.rid}))}catch(e){}}}
 function riskCheck(q){
   var m=q.m,C=m.C,n=C.length;
   if(Date.now()-m.last>10000)return'stale feed, market may be closed';
-  if(st.dayStart>0&&(st.bal-st.dayStart)/st.dayStart<=-DAY_LOSS)return'daily loss limit '+(DAY_LOSS*100)+'% reached';
+  if(st.dayStart>0&&(st.dayPnl||0)/st.dayStart<=-DAY_LOSS)return'daily loss limit '+(DAY_LOSS*100)+'% reached';
   var cl=C.slice(-60).map(function(x){return x.c}),bias=ema(cl,21)>ema(cl,55)?1:-1;
   if(bias!==q.dir)return'against the 1m trend (EMA 21/55)';
   if(q.spike>4.5)return'candle too wild '+q.spike.toFixed(1)+'× ATR';
@@ -355,10 +407,10 @@ function riskCheck(q){
 }
 
 /* ---------- positions ---------- */
-function closePos(p,px,reason){
+function closePos(p,px,reason,pl){
   var i=open.indexOf(p);if(i<0)return;open.splice(i,1);
-  var pnl=p.dir*(px-p.entry)*p.qty,R=pnl/p.risk;
-  st.bal+=pnl;st.trades++;st.closes++;if(pnl>=0)st.wins++;else st.losses++;st.lastPnl=pnl;
+  var pnl=pl!=null?pl:p.dir*(px-p.entry)*p.qty,R=pnl/(p.risk||1);
+  st.dayPnl=(st.dayPnl||0)+pnl;if(mode==='paper')st.bal+=pnl;else st.bal=br.bal||st.bal;st.trades++;st.closes++;if(pnl>=0)st.wins++;else st.losses++;st.lastPnl=pnl;
   if(st.bal<=0)st.bal=0;
   act('eq');bd('eq','UPDATE');bd('exe',open.length?'LIVE':'FLAT');bd('log','WRITE');
   if(feat===p||!open.length){$('tState').className='ob cl';$('tState').textContent='CLOSED';$('tEx').textContent=fx(px);$('tXw').textContent=reason;$('tPnl').textContent=money(pnl,true);$('tPnl').className='pl'+(pnl<0?' neg':'');
@@ -370,6 +422,7 @@ function closePos(p,px,reason){
 function onTick(m,q,ep){
   m.px=q;m.last=Date.now();tickEpoch=Math.max(tickEpoch,ep);
   for(var i=open.length-1;i>=0;i--){var p=open[i];if(p.m!==m)continue;
+    if(p.live){if(ep-p.te>=TIME_STOP)sellNow(p,'time stop '+(TIME_STOP/60)+'m');continue}
     if(p.dir*(q-p.sl)<=0)closePos(p,p.sl,'stop '+STOP_ATR+' ATR hit');
     else if(p.dir*(q-p.tp)>=0)closePos(p,p.tp,'take-profit '+TP_R+'R');
     else if(ep-p.te>=TIME_STOP)closePos(p,q,'time stop '+(TIME_STOP/60)+'m')}
@@ -379,7 +432,7 @@ function onTick(m,q,ep){
   else if(mm===f.t){if(q>f.h)f.h=q;if(q<f.l)f.l=q;f.c=q}
 }
 function liveUi(){
-  if(feat&&open.indexOf(feat)>=0){var p=feat,pnl=p.dir*(p.m.px-p.entry)*p.qty,R=pnl/p.risk;
+  if(feat&&open.indexOf(feat)>=0){var p=feat,pnl=p.live?(p.profit||0):p.dir*(p.m.px-p.entry)*p.qty,R=pnl/(p.risk||1);
     $('tPnl').textContent=money(pnl,true);$('tPnl').className='pl'+(pnl<0?' neg':'');$('livePct').textContent=(R>=0?'+':'')+R.toFixed(1)+'R';
     var col=pnl<0?'#a53a4f':'#1f8a5b';$('livePct').setAttribute('fill',col);$('spark').setAttribute('stroke',col);$('sparkD').setAttribute('fill',col);
     spk.push(R);if(spk.length>60)spk.shift();drawSpark(spk)}
@@ -418,25 +471,89 @@ function connect(){
 function retry(my){if(my!==gen)return;setConn('err','offline, retrying');gen++;clearAll(false);epIx++;timers.push(setTimeout(connect,3000))}
 function clearAll(keepQ){timers.forEach(function(t){clearTimeout(t);clearInterval(t)});timers=[];busy=false;if(!keepQ)queue=[]}
 
+
+/* ---------- Deriv account (demo / live): REST account list -> REST OTP -> authenticated socket ---------- */
+function setBr(t,c){var e=$('brSt');e.textContent=t;e.className='brst '+(c||'')}
+function mpill(){var e=$('mpill');e.textContent=mode==='live'?'LIVE · REAL MONEY':mode.toUpperCase();e.className='pill mode '+mode}
+function brDrop(){br.gen++;br.ok=false;clearInterval(br.ping);var w=br.ws;br.ws=null;if(w){w.onclose=null;w.onmessage=null;try{w.close()}catch(e){}}}
+function idOf(a){return a.account_id||a.id||a.loginid||a.login_id}
+function isDemo(a){return/demo|virtual/i.test(String(a.account_type||a.type||'')+(a.is_virtual===1||a.is_virtual===true?'demo':''))||/^VR/i.test(String(idOf(a)||''))}
+async function brConnect(){
+  var app=$('app').value.replace(/\s+/g,''),tok=$('tok').value.replace(/\s+/g,'');
+  if(!app||!tok){setBr('Enter your App ID and API token.','err');return}
+  if(mode==='live'&&!($('liveOk').checked&&$('liveWord').value.trim()==='LIVE')){setBr('Tick the box and type LIVE to allow real-money orders.','err');return}
+  brDrop();var my=br.gen;setBr('Connecting...','');$('bConn').disabled=true;
+  var H={'Authorization':'Bearer '+tok,'Deriv-App-ID':app};
+  try{
+    var r=await fetch(B0,{headers:H});
+    if(!r.ok){var bt='';try{bt=(await r.text()).slice(0,160)}catch(e){}throw new Error('Account list failed (HTTP '+r.status+'). '+bt)}
+    var j=await r.json(),arr=Array.isArray(j.data)?j.data:(j.data&&(j.data.accounts||j.data.items))||j.accounts||[];
+    var acc=arr.find(function(a){return mode==='demo'?isDemo(a):!isDemo(a)});
+    if(!acc)throw new Error('No '+(mode==='demo'?'demo (practice)':'live (real money)')+' account on this token ('+arr.length+' accounts returned).');
+    var id=idOf(acc);r=await fetch(B0+'/'+encodeURIComponent(id)+'/otp',{method:'POST',headers:H});
+    if(!r.ok){var b2='';try{b2=(await r.text()).slice(0,160)}catch(e){}throw new Error('Login failed (HTTP '+r.status+'). '+b2)}
+    j=await r.json();var url=j.data&&j.data.url;if(!url)throw new Error('Deriv did not return a trading link.');
+    if(my!==br.gen)return;
+    try{if($('remember').checked){localStorage.setItem('gbd_tok',tok)}else localStorage.removeItem('gbd_tok');localStorage.setItem('gbd_app',app)}catch(e){}
+    var w=new WebSocket(url);br.ws=w;br.id=id;
+    var to=setTimeout(function(){if(!br.ok&&my===br.gen)setBr('Timed out waiting for the account balance.','err')},15000);
+    w.onopen=function(){w.send(JSON.stringify({balance:1,subscribe:1}))};
+    w.onmessage=brMsg;
+    w.onerror=function(){if(my===br.gen)setBr('Connection to Deriv failed.','err')};
+    w.onclose=function(){clearTimeout(to);if(my===br.gen){br.ok=false;setBr('Connection to Deriv closed. Press Connect to reconnect. Open contracts keep their stop and target on Deriv.','err')}};
+  }catch(err){if(my===br.gen)setBr(String(err&&err.message||err),'err')}
+  finally{$('bConn').disabled=false}
+}
+function brMsg(ev){
+  var d;try{d=JSON.parse(ev.data)}catch(e){return}
+  if(d.error){var f=br.pend[d.req_id];if(f){delete br.pend[d.req_id];f(d.error.message||'error');return}
+    var er=d.echo_req||{};if(er.contracts_for){br.mr[er.contracts_for]=null;return}
+    if(!br.ok)setBr(String(d.error.message||'Deriv error').slice(0,120),'err');return}
+  if(d.msg_type==='balance'&&d.balance){
+    var first=!br.ok;br.bal=+d.balance.balance;br.cur=d.balance.currency||'USD';br.ok=true;
+    if(mode!=='paper'){st.bal=br.bal;if(!st.start){st.start=br.bal;st.dayStart=br.bal+0}renderStats()}
+    if(first){setBr('Connected to '+mode.toUpperCase()+' account '+br.id+' · '+br.cur+' '+br.bal.toFixed(2),'ok');
+      var w=br.ws;try{w.send(JSON.stringify({proposal_open_contract:1,subscribe:1}))}catch(e){}
+      clearInterval(br.ping);br.ping=setInterval(function(){try{w.send(JSON.stringify({ping:1}))}catch(e){}},30000);
+      SYMS.forEach(function(s,i){setTimeout(function(){if(!br.ws||br.ws!==w||w.readyState!==1)return;var id=++br.rid;br.cf[id]=s[0];try{w.send(JSON.stringify({contracts_for:s[0],req_id:id}))}catch(e){}},400+i*160)})}
+    return}
+  if(d.msg_type==='buy'&&br.pend[d.req_id]){var f2=br.pend[d.req_id];delete br.pend[d.req_id];f2(null,d.buy);return}
+  if(d.msg_type==='contracts_for'&&d.contracts_for){var sy=br.cf[d.req_id]||d.contracts_for.underlying_symbol,c=(d.contracts_for.available||[]).find(function(x){return x.contract_type==='MULTUP'});
+    br.mr[sy]=!c?false:(Array.isArray(c.multiplier_range)?c.multiplier_range.map(Number):null);return}
+  if(d.msg_type==='proposal_open_contract'&&d.proposal_open_contract){
+    var pc=d.proposal_open_contract,p=null;for(var i=0;i<open.length;i++)if(open[i].cid===pc.contract_id)p=open[i];
+    if(!p)return;p.profit=+pc.profit||0;
+    if(pc.is_sold){var pf=+pc.profit||0;closePos(p,+pc.exit_tick||p.m.px,p.selling||(pf>=0?'take-profit '+TP_R+'R':'stop-loss hit'),pf)}}
+}
+function syncModeUi(){mpill();$('brBox').hidden=mode==='paper';$('liveBox').hidden=mode!=='live';$('bstart').disabled=mode!=='paper';setBr(mode==='paper'?'':br.ok?'':'Not connected. Enter your App ID and token, then press Connect.','');noteTxt()}
+$('mode').addEventListener('change',function(){
+  var nm=this.value;if(nm===mode)return;
+  if(open.length){this.value=mode;setBr('Close the open positions before switching account.','err');return}
+  brDrop();save();mode=nm;st=load(mode)||blank(mode==='paper'?1000:0);dayRoll();
+  $('risk').value=String(st.risk);feat=null;queue=[];restoreLog();resetPanel();renderStats();syncModeUi();
+  chip(mode==='paper'?'PAPER ACCOUNT':'MODE · '+mode.toUpperCase()+', NOT CONNECTED','a')});
+$('bConn').addEventListener('click',brConnect);
+$('bAll').addEventListener('click',function(){open.slice().forEach(function(p){if(p.live)sellNow(p,'closed by you');else closePos(p,p.m.px,'closed by you')})});
+try{var sa=localStorage.getItem('gbd_app'),sk=localStorage.getItem('gbd_tok');if(sa)$('app').value=sa;if(sk){$('tok').value=sk;$('remember').checked=true}}catch(e){}
 /* ---------- controls + boot ---------- */
 function togglePause(){paused=!paused;$('bPause').textContent=paused?'Resume':'Pause';$('bPause').setAttribute('aria-pressed',paused);$('face').classList.toggle('paused',paused);chip(paused?'PAUSED, NO NEW ENTRIES':'SCANNER · WATCHING '+SYMS.length+' MARKETS','a')}
 $('face').addEventListener('click',togglePause);$('bPause').addEventListener('click',togglePause);
 var rt=0;$('bRest').addEventListener('click',function(){
   var b=this;if(!rt){b.textContent='Click again to reset';rt=setTimeout(function(){rt=0;b.textContent='Reset account'},3000);return}
   clearTimeout(rt);rt=0;b.textContent='Reset account';
-  open.forEach(function(p){});open=[];feat=null;queue=[];st=blank(+$('bstart').value||1000);st.risk=+$('risk').value;save();restoreLog();resetPanel();['rug','siz','exe','log','eq'].forEach(function(a){bd(a,a==='rug'?'PASS':a==='exe'?'FLAT':'IDLE')});act('');$('v-exe').textContent='-';$('v-siz').textContent='-';$('v-rug').textContent='-';$('m-s').textContent='-';$('m-ss').textContent='waiting';$('exeT').textContent='FLAT';$('exeG').setAttribute('opacity',0);$('rugT').textContent='-';renderStats();chip('ACCOUNT RESET · '+money(st.bal),'a')});
-$('risk').value=String(st.risk);$('risk').addEventListener('change',function(){st.risk=+this.value;save()});
+  open.forEach(function(p){});open=[];feat=null;queue=[];st=blank(mode==='paper'?(+$('bstart').value||1000):(br.bal||0));st.risk=+$('risk').value;save();restoreLog();resetPanel();['rug','siz','exe','log','eq'].forEach(function(a){bd(a,a==='rug'?'PASS':a==='exe'?'FLAT':'IDLE')});act('');$('v-exe').textContent='-';$('v-siz').textContent='-';$('v-rug').textContent='-';$('m-s').textContent='-';$('m-ss').textContent='waiting';$('exeT').textContent='FLAT';$('exeG').setAttribute('opacity',0);$('rugT').textContent='-';renderStats();chip('ACCOUNT RESET · '+money(st.bal),'a')});
+$('risk').value=String(st.risk);$('risk').value=String(st.risk);$('risk').addEventListener('change',function(){st.risk=+this.value;save()});
 $('bstart').addEventListener('change',function(){});
 setInterval(function(){
   var d=new Date();$('runT').textContent=(paused?'paused':conn==='ok'?'running':'offline')+' · '+hms(d);$('run').classList.toggle('done',conn==='ok'&&!paused);
   if(ws&&Date.now()-lastMsg>35000&&conn==='ok'){try{ws.close()}catch(e){}}
-  if(st.dayKey!==dkey()){st.dayKey=dkey();st.dayStart=st.bal}
+  dayRoll();
 },1000);
 setInterval(function(){liveUi()},500);
 setInterval(chips,2000);
-restoreLog();resetPanel();renderStats();chips();chip('SCANNER · WATCHING '+SYMS.length+' MARKETS','a');
+syncModeUi();restoreLog();resetPanel();renderStats();chips();chip('SCANNER · WATCHING '+SYMS.length+' MARKETS','a');
 $('v-eq').textContent=money(st.bal)+' · '+st.closes+' closes';
 connect();
-window.__gbd={st:function(){return st},open:function(){return open},M:M};
+window.__gbd={st:function(){return st},open:function(){return open},M:M,br:br,mode:function(){return mode}};
 })();
 </script>
