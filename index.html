@@ -272,7 +272,7 @@ svg.fl text{font-family:var(--mono)}
 'use strict';
 var $=function(i){return document.getElementById(i)};
 var EPS=['wss://ws.derivws.com/websockets/v3?app_id=1089','wss://ws.binaryws.com/websockets/v3?app_id=1089','wss://api.derivws.com/trading/v1/options/ws/public'];
-var SYMS=[['1HZ10V','V10 1s'],['1HZ75V','V75 1s'],['frxXAUUSD','GOLD/USD'],['cryBTCUSD','BTC/USD'],['cryETHUSD','ETH/USD']];
+var SYMS=[['1HZ10V','V10 1s'],['1HZ75V','V75 1s'],['frxEURUSD','EUR/USD'],['frxGBPUSD','GBP/USD'],['frxUSDJPY','USD/JPY'],['frxAUDUSD','AUD/USD'],['frxXAUUSD','GOLD/USD'],['cryBTCUSD','BTC/USD'],['cryETHUSD','ETH/USD']];
 var BREAK_N=30,ATR_N=14,CHASE=0.35,MAX_OPEN=3,DAY_LOSS=0.03,KEYS={paper:'gbd_v1',demo:'gbd_demo',live:'gbd_live'},FALL=[10,20,30,50,100,200,300,500,750,1000],B0='https://api.derivws.com/trading/v1/options/accounts';
 var cfg={tf:60,stop:1.2,tp:2,strong:1,bars:20,tpUsd:0,slUsd:0,rfMin:5},P={};
 try{var _c=JSON.parse(localStorage.getItem('gbd_cfg'));if(_c){cfg=Object.assign(cfg,_c.cfg||{});P=_c.P||{}}}catch(e){}
