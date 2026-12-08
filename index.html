@@ -155,6 +155,7 @@ svg.fl text{font-family:var(--mono)}
 .btc button{font:600 11.5px var(--mono);border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:7px;padding:7px 12px;cursor:pointer}.btc button:disabled{opacity:.5;cursor:default}.btc button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .btw{overflow-x:auto}.btt{border-collapse:collapse;font:12px var(--mono);width:100%;min-width:640px}.btt th{font:700 10px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}.btt td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
 .btt .g{color:var(--green);font-weight:700}.btt .r{color:var(--red);font-weight:700}.vd{font:700 10px var(--mono);padding:3px 7px;border-radius:5px}.vd.k{color:var(--green);background:var(--green-bg)}.vd.o{color:var(--red);background:var(--red-bg)}
+details.adv{border-top:1px dashed var(--line);padding-top:8px}details.adv>.ar{margin-top:10px}summary{cursor:pointer;font:700 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}summary:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 </style>
 
 <div class="win">
@@ -241,30 +242,34 @@ svg.fl text{font-family:var(--mono)}
         <div class="rh"><span>Log</span><span><s>would you long this?</s> → <em>reading the log</em></span></div>
         <div id="logR"></div>
       </div>
-    <div class="sec bt">
+    <details class="sec bt"><summary class="rh">Backtest (advanced)</summary>
         <div class="rh"><span>Backtest · last 5000 candles</span><span id="btNote" style="text-transform:none;letter-spacing:0"></span></div>
         <div class="btc"><label for="btCost">Cost %</label><input id="btCost" value="0.03" size="5" inputmode="decimal"><button id="btRun" type="button">Run backtest</button><button id="btApply" type="button" disabled>Apply to bot</button></div>
         <div class="btw"><table class="btt" id="btT"></table></div>
         <div class="why" id="btH" style="font-weight:500"></div>
-      </div>
+      </details>
     </section>
   </div>
   <div class="acct">
     <div class="ar"><label for="mode">Account</label><select id="mode"><option value="paper">Paper (simulated)</option><option value="demo">Deriv demo</option><option value="live">Deriv live (real money)</option></select><span class="brst" id="brSt"></span></div>
-    <div class="ar"><label for="ttype">Trade type</label><select id="ttype"><option value="mult">Multipliers (Rise/Fall if none)</option><option value="turbo">Turbos</option><option value="vanilla">Vanillas</option><option value="rf">Rise/Fall</option></select><label for="modeSel">Signal</label><select id="modeSel"><option value="follow">Follow breakout</option><option value="fade">Fade breakout</option></select><label for="tfSel">Candles</label><select id="tfSel"><option value="60">1 min</option><option value="300">5 min</option></select><label for="stopSel">Stop (ATR)</label><select id="stopSel"><option>1</option><option>1.2</option><option>1.5</option><option>2</option><option>3</option></select><label for="tpSel">Target (R)</label><select id="tpSel"><option>1</option><option>1.5</option><option>2</option><option>3</option></select><label for="slUsd">Stop loss $</label><select id="slUsd"><option value="0">Off (use risk %)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="tpUsd">Take profit $</label><select id="tpUsd"><option value="0">Off (use R)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="rfMin">Rise/Fall length</label><select id="rfMin"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option></select><label class="chk"><input type="checkbox" id="strongChk"> strong close only</label><span class="brst" id="cfgNote"></span></div>
     <div class="ar" id="brBox" hidden>
       <label for="app">App ID</label><input id="app" inputmode="numeric" autocomplete="off" size="8" placeholder="1089">
       <label for="tok">API token</label><input id="tok" type="password" autocomplete="off" size="18" placeholder="Read + Trade scopes">
-      <label for="maxStake">Max stake $</label><input id="maxStake" type="number" min="1" step="1" value="10">
-      <label class="chk"><input type="checkbox" id="remember"> remember on this device</label>
-      <button id="bConn" type="button">Connect</button><button id="bProbe" type="button">Check contract prices</button>
+      <label class="chk"><input type="checkbox" id="remember"> remember</label>
+      <button id="bConn" type="button">Connect</button>
     </div>
-    <pre class="brst" id="probeOut" style="margin:0;white-space:pre-wrap"></pre>
     <div class="ar" id="liveBox" hidden><label class="chk warn"><input type="checkbox" id="liveOk"> I understand live orders use real money and I can lose it</label><label for="liveWord">Type LIVE</label><input id="liveWord" autocomplete="off" size="5"></div>
+    <div class="brst" id="autoNote"></div>
+    <details class="adv"><summary>Advanced</summary>
+      <div class="ar"><label class="chk"><input type="checkbox" id="autoChk"> Auto: pick trade type and settings</label></div>
+      <div class="ar"><label for="ttype">Trade type</label><select id="ttype"><option value="mult">Multipliers (Rise/Fall if none)</option><option value="turbo">Turbos</option><option value="vanilla">Vanillas</option><option value="rf">Rise/Fall</option></select><label for="modeSel">Signal</label><select id="modeSel"><option value="follow">Follow breakout</option><option value="fade">Fade breakout</option></select><label for="tfSel">Candles</label><select id="tfSel"><option value="60">1 min</option><option value="300">5 min</option></select><label for="stopSel">Stop (ATR)</label><select id="stopSel"><option>1</option><option>1.2</option><option>1.5</option><option>2</option><option>3</option></select><label for="tpSel">Target (R)</label><select id="tpSel"><option>1</option><option>1.5</option><option>2</option><option>3</option></select><label for="slUsd">Stop loss $</label><select id="slUsd"><option value="0">Off (use risk %)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="tpUsd">Take profit $</label><select id="tpUsd"><option value="0">Off (use R)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="rfMin">Rise/Fall length</label><select id="rfMin"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option></select><label class="chk"><input type="checkbox" id="strongChk"> strong close only</label><span class="brst" id="cfgNote"></span></div>
+      <div class="ar"><label for="maxStake">Max stake $</label><input id="maxStake" type="number" min="1" step="1" value="10"><label for="risk">Risk</label><select id="risk"><option value="0.005">0.5%</option><option value="0.01">1%</option><option value="0.02">2%</option></select><label for="bstart">Reset to</label><select id="bstart"><option value="100">$100</option><option value="1000" selected>$1,000</option><option value="10000">$10,000</option></select><button id="bRest" type="button">Reset account</button><button id="bProbe" type="button">Check contract prices</button></div>
+      <pre class="brst" id="probeOut" style="margin:0;white-space:pre-wrap"></pre>
+    </details>
   </div>
   <div class="ctl">
     <span id="note">Paper account on live Deriv ticks. No real orders are sent.</span>
-    <div><label for="risk">Risk</label><select id="risk"><option value="0.005">0.5%</option><option value="0.01">1%</option><option value="0.02">2%</option></select><label for="bstart">Reset to</label><select id="bstart"><option value="100">$100</option><option value="1000" selected>$1,000</option><option value="10000">$10,000</option></select><button id="bPause" type="button" aria-pressed="false">Pause</button><button id="bAll" type="button">Close all</button><button id="bRest" type="button">Reset account</button></div>
+    <div><button id="bPause" type="button" aria-pressed="false">Pause</button><button id="bAll" type="button">Close all</button></div>
   </div>
 </div>
 
@@ -275,8 +280,8 @@ var $=function(i){return document.getElementById(i)};
 var EPS=['wss://ws.derivws.com/websockets/v3?app_id=1089','wss://ws.binaryws.com/websockets/v3?app_id=1089','wss://api.derivws.com/trading/v1/options/ws/public'];
 var SYMS=[['cryBTCUSD','BTC/USD']];
 var BREAK_N=30,ATR_N=14,CHASE=0.35,MAX_OPEN=3,DAY_LOSS=0.03,KEYS={paper:'gbd_v1',demo:'gbd_demo',live:'gbd_live'},FALL=[10,20,30,50,100,200,300,500,750,1000],B0='https://api.derivws.com/trading/v1/options/accounts';
-var cfg={tf:60,stop:1.2,tp:2,strong:1,bars:20,tpUsd:0,slUsd:0,rfMin:5,mode:'follow',ttype:'mult'},P={};
-try{var _c=JSON.parse(localStorage.getItem('gbd_cfg'));if(_c){cfg=Object.assign(cfg,_c.cfg||{});P=_c.P||{}}}catch(e){}
+var cfg={v:2,auto:true,tf:60,stop:1.2,tp:2,strong:1,bars:20,tpUsd:0,slUsd:0,rfMin:5,mode:'follow',ttype:'mult'},P={};
+try{var _c=JSON.parse(localStorage.getItem('gbd_cfg'));if(_c&&_c.cfg&&_c.cfg.v===2){cfg=Object.assign(cfg,_c.cfg);P=_c.P||{}}}catch(e){}
 function saveCfg(){try{localStorage.setItem('gbd_cfg',JSON.stringify({cfg:cfg,P:P}))}catch(e){}}
 function par(sym){var o=P[sym]||{};return{stop:o.stop||cfg.stop,tp:o.tp||cfg.tp,on:o.on!==false,mode:o.mode||cfg.mode}}
 function tpl(p){return p.fixTp?'$'+(+p.fixTp).toFixed(2):p.tpR+'R'}
@@ -291,7 +296,7 @@ function hms(d){d=d||new Date();return hhmm(d)+':'+p2(d.getSeconds())}
 function fx(v){var a=Math.abs(v);return a>=1000?v.toFixed(2):a>=100?v.toFixed(3):a>=1?v.toFixed(4):v.toFixed(5)}
 
 /* ---------- account state (paper) ---------- */
-var mode='paper',br={ws:null,ok:false,cur:'USD',id:'',bal:0,rid:0,mr:{},rf:{},opt:{},cf:{},pend:{},gen:0,ping:0},st,open=[],queue=[],busy=false,paused=false,feat=null,spk=[],conn='connecting',ws=null,epIx=0,gen=0,lastMsg=0,tickEpoch=0,timers=[];
+var mode='paper',br={ws:null,ok:false,cur:'USD',id:'',bal:0,rid:0,mr:{},rf:{},opt:{},cap:{},cf:{},pend:{},gen:0,ping:0},st,open=[],queue=[],busy=false,paused=false,feat=null,spk=[],conn='connecting',ws=null,epIx=0,gen=0,lastMsg=0,tickEpoch=0,timers=[];
 function blank(b){return{bal:b,start:b,since:Date.now(),trades:0,wins:0,losses:0,checked:0,filt:0,skip:0,lines:0,closes:0,lastPnl:null,dayKey:dkey(),dayStart:b,log:[],risk:.01,dayPnl:0}}
 function dkey(){var d=new Date();return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()}
 function load(md){try{var s=JSON.parse(localStorage.getItem(KEYS[md]));if(s&&typeof s.bal==='number'&&s.log)return s}catch(e){}return null}
@@ -391,22 +396,33 @@ function enter(p,side){
   $('v-exe').textContent=side+' '+nm+' \u00b7 '+open.length+' open';$('liveT').textContent=nm+' live';
   $('tState').className='ob';$('tState').textContent='OPEN';$('tName').textContent=nm;$('tDir').textContent=side;$('tEn').textContent=fx(p.entry);$('tEx').textContent='open';$('tSl').textContent=p.opt?((p.opt==='turbo'?'TURBO ':'VANILLA ')+(p.dir>0?'UP ':'DOWN ')+p.durTxt+' \u00b7 barrier '+p.barrier):p.rf?((p.dir>0?'RISE ':'FALL ')+p.durTxt+(p.payout?' \u00b7 pays '+money(p.payout):'')):'SL '+fx(p.sl)+' \u00b7 TP '+fx(p.tp);
   $('tSz').textContent=p.opt?('stake '+money(p.stake)):p.rf?('stake '+money(p.stake)+', no stop'):p.live?('stake '+money(p.stake)+' x'+p.mult):(money(p.notional)+' notional');$('tWhy').textContent=p.why;$('tXw').textContent='-';
-  chip('EXECUTOR \u00b7 ENTERED '+nm+' '+side+(p.live?' \u00b7 '+mode.toUpperCase():''),'');addLog('ENTER',nm,p.why,(p.opt?'stake '+money(p.stake)+' '+p.opt+' '+p.durTxt:p.rf?'stake '+money(p.stake)+' '+(p.dir>0?'rise ':'fall ')+p.durTxt:p.live?'stake '+money(p.stake):'risk '+money(p.risk)),'');save();
+  chip('EXECUTOR \u00b7 ENTERED '+nm+' '+side+(p.live?' \u00b7 '+mode.toUpperCase():''),'');addLog('ENTER',nm,p.why,(p.opt?'stake '+money(p.stake)+' '+p.opt+' '+p.durTxt:p.rf?'stake '+money(p.stake)+' '+(p.dir>0?'rise ':'fall ')+p.durTxt:p.live?'stake '+money(p.stake)+' multiplier':'risk '+money(p.risk)),'');save();
 }
 function skipLive(q,why){st.skip++;bd('exe','FLAT');chip('EXECUTOR \u00b7 SKIPPED '+q.m.name,'');addLog('SKIP',q.m.name,why,'no order','dim');renderStats()}
 function r2(v){return Math.round(v*100)/100}
+function pickType(sym){
+  var av=[];if(br.mr[sym]!==false)av.push('mult');var o=br.opt[sym]||{};if(o.turbo)av.push('turbo');if(o.vanilla)av.push('vanilla');if(br.rf[sym])av.push('rf');
+  if(!av.length)return'mult';
+  var ty=st.ty||{},MIN=8,ret=function(k){var t=ty[k];return t&&t.stk?t.sum/t.stk:0};
+  var unk=av.filter(function(k){return!ty[k]||ty[k].n<MIN});
+  if(mode==='demo'&&unk.length){unk.sort(function(a,b){return((ty[a]||{n:0}).n)-((ty[b]||{n:0}).n)});return unk[0]}
+  var known=av.filter(function(k){return ty[k]&&ty[k].n>=MIN});
+  if(known.length){known.sort(function(a,b){return ret(b)-ret(a)});if(mode==='demo'||ret(known[0])>0)return known[0]}
+  return av.indexOf('mult')>=0?'mult':av[0]}
+function learnCap(sym,msg){var m=/lower than\s*([\d.]+)/i.exec(String(msg));if(m&&+m[1]>0)br.cap[sym]=+m[1]}
 function placeLive(p,q,side,done){
   if(!br.ok||!br.ws||br.ws.readyState!==1){skipLive(q,'Deriv '+mode+' account not connected');return done()}
-  if(cfg.ttype==='turbo')return placeOpt(p,q,side,done,'turbo');
-  if(cfg.ttype==='vanilla')return placeOpt(p,q,side,done,'vanilla');
-  if(cfg.ttype==='rf')return placeRF(p,q,side,done);
+  var tt=cfg.auto?pickType(p.m.sym):cfg.ttype;
+  if(tt==='turbo')return placeOpt(p,q,side,done,'turbo');
+  if(tt==='vanilla')return placeOpt(p,q,side,done,'vanilla');
+  if(tt==='rf')return placeRF(p,q,side,done);
   var rg=br.mr[p.m.sym];
   if(rg===false)return placeRF(p,q,side,done);
   var list=(rg&&rg.length?rg:FALL).slice().sort(function(a,b){return b-a}),ratio=p.entry/p.sd,mu=null;
   for(var i=0;i<list.length;i++)if(list[i]<=ratio){mu=list[i];break}
   if(!mu){skipLive(q,'stop too tight for the lowest multiplier x'+Math.min.apply(null,list));return done()}
   var maxS=+$('maxStake').value||10,stake=r2(p.risk*ratio/mu);
-  if(stake>maxS)stake=maxS;if(stake>st.bal*0.9)stake=r2(st.bal*0.9);
+  if(stake>maxS)stake=maxS;if(br.cap[p.m.sym]&&stake>br.cap[p.m.sym])stake=br.cap[p.m.sym];if(stake>st.bal*0.9)stake=r2(st.bal*0.9);
   if(stake<1){if(st.bal<1.1){skipLive(q,'balance too low for the minimum stake');return done()}stake=1}
   var sl=Math.min(stake,Math.max(.01,r2(stake*mu*p.sd/p.entry))),tp=cfg.tpUsd>0?Math.max(.01,r2(cfg.tpUsd)):r2(sl*p.tpR);
   p.stake=stake;p.mult=mu;p.risk=sl;p.slD=sl;p.tpD=tp;p.tpR=tp/sl;p.tp=p.entry+p.dir*tp*p.entry/(stake*mu);
@@ -414,7 +430,7 @@ function placeLive(p,q,side,done){
   var to=setTimeout(function(){if(fin)return;fin=true;delete br.pend[id];skipLive(q,'no answer from Deriv, check your open positions');done()},20000);
   br.pend[id]=function(err,buy){if(fin)return;fin=true;clearTimeout(to);
     if(err){var mm=String(err).match(/accepts?\s*:?\s*([\d][\d,\s.]*)/i);if(mm){var l=mm[1].split(/[,\s]+/).map(function(x){return parseInt(x,10)}).filter(function(n){return n>0});if(l.length)br.mr[p.m.sym]=l}
-      skipLive(q,'Deriv refused: '+String(err).slice(0,90));return done()}
+      learnCap(p.m.sym,err);skipLive(q,'Deriv refused: '+String(err).slice(0,90));return done()}
     p.cid=buy.contract_id;p.t0=Date.now();p.te=tickEpoch;enter(p,side);done()};
   try{br.ws.send(JSON.stringify({buy:1,price:r2(stake*1.05+.1),req_id:id,parameters:{amount:stake,basis:'stake',contract_type:q.tdir>0?'MULTUP':'MULTDOWN',currency:br.cur,multiplier:mu,underlying_symbol:p.m.sym,limit_order:{take_profit:tp,stop_loss:sl}}}))}
   catch(e){fin=true;clearTimeout(to);skipLive(q,'could not send the order');done()}
@@ -427,12 +443,13 @@ function placeRF(p,q,side,done){
   if(!minS){skipLive(q,'Rise/Fall duration not offered in minutes or seconds on '+p.name);return done()}
   var ds=Math.max(minS,Math.min(maxS,(cfg.rfMin||5)*60)),unit=ds%60===0?'m':'s',dv=unit==='m'?ds/60:ds;
   var stake=cfg.slUsd>0?cfg.slUsd:Math.min(eq()*st.risk,+$('maxStake').value||10);stake=r2(Math.max(1,stake));
+  if(br.cap[p.m.sym]&&stake>br.cap[p.m.sym])stake=br.cap[p.m.sym];
   if(stake>st.bal*0.9){skipLive(q,'balance too low for a $'+stake.toFixed(2)+' Rise/Fall stake');return done()}
   p.rf=1;p.stake=stake;p.risk=stake;p.mult=0;p.durTxt=dv+unit;p.sl=p.entry;p.tp=p.entry;p.tpR=0;p.fixTp=0;
   var id=++br.rid,fin=false;
   var to=setTimeout(function(){if(fin)return;fin=true;delete br.pend[id];skipLive(q,'no answer from Deriv, check your open positions');done()},20000);
   br.pend[id]=function(err,buy){if(fin)return;fin=true;clearTimeout(to);
-    if(err){skipLive(q,'Deriv refused: '+String(err).slice(0,90));return done()}
+    if(err){learnCap(p.m.sym,err);skipLive(q,'Deriv refused: '+String(err).slice(0,90));return done()}
     p.cid=buy.contract_id;p.payout=+buy.payout||0;p.t0=Date.now();p.te=tickEpoch;enter(p,side);done()};
   try{br.ws.send(JSON.stringify({buy:1,price:stake,req_id:id,parameters:{amount:stake,basis:'stake',contract_type:q.tdir>0?'CALL':'PUT',currency:br.cur,duration:dv,duration_unit:unit,underlying_symbol:p.m.sym}}))}
   catch(e){fin=true;clearTimeout(to);skipLive(q,'could not send the order');done()}
@@ -446,6 +463,7 @@ function placeOpt(p,q,side,done,kind){
   if(!minS){skipLive(q,nm+' duration is not in seconds or minutes on '+p.name);return done()}
   var ds=Math.max(minS,Math.min(maxS,(cfg.rfMin||5)*60)),unit=ds%60===0?'m':'s',dv=unit==='m'?ds/60:ds;
   var stake=cfg.slUsd>0?cfg.slUsd:Math.min(eq()*st.risk,+$('maxStake').value||10);stake=r2(Math.max(1,stake));
+  if(br.cap[sy]&&stake>br.cap[sy])stake=br.cap[sy];
   if(stake>st.bal*0.9){skipLive(q,'balance too low for a $'+stake.toFixed(2)+' stake');return done()}
   var dp=decs(p.entry),ct=q.tdir>0?types[0]:types[1];
   var barrier=kind==='turbo'?((q.tdir>0?'-':'+')+p.sd.toFixed(dp)):'+0';
@@ -456,7 +474,7 @@ function placeOpt(p,q,side,done,kind){
     if(fin)return;
     if(err){fin=true;clearTimeout(to);skipLive(q,nm+' price request refused: '+String(err).slice(0,100));return done()}
     var id2=++br.rid;br.pend[id2]=function(err2,buy){if(fin)return;fin=true;clearTimeout(to);
-      if(err2){skipLive(q,'Deriv refused: '+String(err2).slice(0,100));return done()}
+      if(err2){learnCap(sy,err2);skipLive(q,'Deriv refused: '+String(err2).slice(0,100));return done()}
       p.cid=buy.contract_id;p.payout=+buy.payout||0;p.t0=Date.now();p.te=tickEpoch;enter(p,side);done()};
     try{br.ws.send(JSON.stringify({buy:prop.id,price:+prop.ask_price||stake,req_id:id2}))}catch(e){fin=true;clearTimeout(to);skipLive(q,'could not send the order');done()}};
   try{br.ws.send(JSON.stringify({proposal:1,req_id:id,amount:stake,basis:'stake',contract_type:ct,currency:br.cur,duration:dv,duration_unit:unit,underlying_symbol:sy,barrier:barrier}))}
@@ -477,6 +495,7 @@ function sellNow(p,why){if(p.selling&&Date.now()-(p.sa||0)<5000)return;p.selling
 function riskCheck(q){
   var m=q.m,C=m.C,n=C.length;
   if(Date.now()-m.last>10000)return'stale feed, market may be closed';
+  if(mode==='live'&&cfg.auto&&!(P[m.sym]&&P[m.sym].kept))return'live is off here until the backtest finds an edge on this market';
   if(m.pauseUntil&&tickEpoch<m.pauseUntil)return'paused after 3 losses in a row on this market';
   if(st.dayStart>0&&(st.dayPnl||0)/st.dayStart<=-DAY_LOSS)return'daily loss limit '+(DAY_LOSS*100)+'% reached';
   var cl=C.slice(-60).map(function(x){return x.c}),bias=ema(cl,21)>ema(cl,55)?1:-1;
@@ -492,6 +511,7 @@ function closePos(p,px,reason,pl){
   var i=open.indexOf(p);if(i<0)return;open.splice(i,1);
   var pnl=pl!=null?pl:p.dir*(px-p.entry)*p.qty,R=pnl/(p.risk||1);
   st.dayPnl=(st.dayPnl||0)+pnl;if(mode==='paper')st.bal+=pnl;else st.bal=br.bal||st.bal;st.trades++;st.closes++;if(pnl>=0)st.wins++;else st.losses++;st.lastPnl=pnl;
+  if(p.live){var ky=p.opt||(p.rf?'rf':'mult');st.ty=st.ty||{};var t0=st.ty[ky]||(st.ty[ky]={n:0,sum:0,stk:0});t0.n++;t0.sum+=pnl;t0.stk+=(p.stake||p.risk||1)}
   var mk=p.m;mk.streak=pnl<0?(mk.streak||0)+1:0;if(mk.streak>=3){mk.pauseUntil=tickEpoch+30*cfg.tf;mk.streak=0}
   if(st.bal<=0)st.bal=0;
   act('eq');bd('eq','UPDATE');bd('exe',open.length?'LIVE':'FLAT');bd('log','WRITE');
@@ -559,7 +579,7 @@ function clearAll(keepQ){timers.forEach(function(t){clearTimeout(t);clearInterva
 function histAll(){var w=ws;if(!w||w.readyState!==1)return;SYMS.forEach(function(s,i){setTimeout(function(){if(w.readyState===1)try{w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:150,end:'latest',granularity:cfg.tf,style:'candles',req_id:i+1}))}catch(e){}},i*140)})}
 function setTF(v){cfg.tf=v;SYMS.forEach(function(s){var m=M[s[0]];m.C=[];m.f=null;m.ready=false;m.cool=0});saveCfg();histAll();noteTxt()}
 function cfgUi(){$('tfSel').value=String(cfg.tf);$('stopSel').value=String(cfg.stop);$('tpSel').value=String(cfg.tp);$('strongChk').checked=!!cfg.strong;
-  $('tpUsd').value=String(cfg.tpUsd||0);$('ttype').value=cfg.ttype||'mult';$('modeSel').value=cfg.mode||'follow';$('rfMin').value=String(cfg.rfMin||5);$('slUsd').value=String(cfg.slUsd||0);var n=Object.keys(P).length,t=n?'Per-market settings from the backtest are active ('+n+' markets). ':'';
+  $('autoChk').checked=!!cfg.auto;$('tpUsd').value=String(cfg.tpUsd||0);$('ttype').value=cfg.ttype||'mult';$('modeSel').value=cfg.mode||'follow';$('rfMin').value=String(cfg.rfMin||5);$('slUsd').value=String(cfg.slUsd||0);var n=Object.keys(P).length,t=n?'Per-market settings from the backtest are active ('+n+' markets). ':'';
   if(cfg.tpUsd>0){var rk=cfg.slUsd>0?cfg.slUsd:eq()*st.risk;if(mode!=='paper'&&!(cfg.slUsd>0))rk=Math.min(rk,+$('maxStake').value||10);if(rk>0)t+='Target $'+cfg.tpUsd.toFixed(2)+' against a stop near '+money(rk)+' needs about '+Math.round(100*rk/(rk+cfg.tpUsd))+'% winning trades to break even. ';t+='The backtest ignores the dollar target.'}
   $('cfgNote').textContent=t}
 $('tfSel').addEventListener('change',function(){if(open.length){this.value=String(cfg.tf);return}setTF(+this.value)});
@@ -569,6 +589,7 @@ $('slUsd').addEventListener('change',function(){cfg.slUsd=+this.value;saveCfg();
 $('rfMin').addEventListener('change',function(){cfg.rfMin=+this.value;saveCfg()});
 $('modeSel').addEventListener('change',function(){cfg.mode=this.value;P={};saveCfg();cfgUi()});
 $('ttype').addEventListener('change',function(){cfg.ttype=this.value;saveCfg()});
+$('autoChk').addEventListener('change',function(){cfg.auto=this.checked;saveCfg();cfgUi()});
 $('bProbe').addEventListener('click',probe);
 $('tpUsd').addEventListener('change',function(){cfg.tpUsd=+this.value;saveCfg();cfgUi()});
 $('maxStake').addEventListener('change',cfgUi);
@@ -618,7 +639,7 @@ function btRun(){
     ['follow','fade'].forEach(function(md){STOPS.forEach(function(a){TPS.forEach(function(b){var r=stat(simR(C,sg,a,b,cost,60,cut,md));if(r.n>=15&&(!best||r.exp>best.is.exp))best={stop:a,tp:b,mode:md,is:r}})})});
     var oos=best?stat(simR(C,sg,best.stop,best.tp,cost,cut,n,best.mode)):null;
     rows.push({sym:s[0],name:s[1],n:n,cur:cur,best:best,oos:oos,keep:!!(oos&&oos.n>=25&&oos.exp>0.1&&best.is.exp>0)})});
-  BT.rec=rows;$('btRun').disabled=false;$('btApply').disabled=false;btRender(rows,cost)}
+  BT.rec=rows;$('btRun').disabled=false;$('btApply').disabled=false;btRender(rows,cost);if(BT.auto){BT.auto=false;applyBt(true)}}
 function pc(v){return(v*100).toFixed(0)+'%'}function xr(v){return(v>=0?'+':'')+v.toFixed(2)+'R'}
 function btRender(rows,cost){
   var h='<thead><tr><th>Market</th><th>Now: trades</th><th>win</th><th>avg</th><th>Best on old 70%</th><th>Then on new 30%: trades</th><th>win</th><th>avg</th><th></th></tr></thead><tbody>';
@@ -633,7 +654,15 @@ function btRender(rows,cost){
   $('btNote').textContent=(cfg.tf/60)+'m candles, cost '+cost+'% of position per trade';
   $('btH').textContent=any?'KEEP means the best settings from the old 70% also made money on the newer 30%, which the search never saw. That is a hint, not a promise. Press Apply to use these settings and switch the other markets off.':'No market made money on the newer 30% with settings picked from the older 70%. On this data the strategy shows no edge. Applying turns every market off, so the bot only watches.'}
 $('btRun').addEventListener('click',btStart);
-$('btApply').addEventListener('click',function(){if(!BT.rec)return;P={};BT.rec.forEach(function(r){if(r.bad)return;P[r.sym]=r.keep?{stop:r.best.stop,tp:r.best.tp,mode:r.best.mode,on:true}:{on:false}});saveCfg();cfgUi();$('btNote').textContent='Applied. '+BT.rec.filter(function(r){return r.keep}).length+' markets on.'});
+function applyBt(auto){
+  if(!BT.rec)return;P={};var k=0,lines=[];
+  BT.rec.forEach(function(r){if(r.bad)return;
+    if(r.keep){k++;P[r.sym]={stop:r.best.stop,tp:r.best.tp,mode:r.best.mode,on:true,kept:true};lines.push(r.name+': '+r.best.mode+', stop '+r.best.stop+', target '+r.best.tp+'R')}
+    else{if(!auto)P[r.sym]={on:false};lines.push(r.name+': no edge found')}});
+  saveCfg();cfgUi();$('btNote').textContent=(auto?'Auto-applied. ':'Applied. ')+k+' markets on.';
+  $('autoNote').textContent='Auto: '+lines.join(' \u00b7 ')+(k||mode!=='live'?'':'. Live trading waits until a market passes.')}
+$('btApply').addEventListener('click',function(){applyBt(false)});
+function autoBt(){var tries=0,iv=setInterval(function(){tries++;var ok=SYMS.every(function(s){return M[s[0]].ready});if(ok||tries>40){clearInterval(iv);if(ws&&conn==='ok'&&cfg.auto){BT.auto=true;btStart()}}},1000)}
 
 /* ---------- Deriv account (demo / live): REST account list -> REST OTP -> authenticated socket ---------- */
 function setBr(t,c){var e=$('brSt');e.textContent=t;e.className='brst '+(c||'')}
@@ -680,6 +709,7 @@ function brMsg(ev){
   if(d.msg_type==='balance'&&d.balance){
     var first=!br.ok;if(first)br.tries=0;br.bal=+d.balance.balance;br.cur=d.balance.currency||'USD';br.ok=true;
     if(mode!=='paper'){st.bal=br.bal;if(!st.start){st.start=br.bal;st.dayStart=br.bal+0}renderStats()}
+    if(first&&cfg.auto)autoBt();
     if(first){setBr('Connected to '+mode.toUpperCase()+' account '+br.id+' · '+br.cur+' '+br.bal.toFixed(2),'ok');
       var w=br.ws;try{w.send(JSON.stringify({proposal_open_contract:1,subscribe:1}))}catch(e){}
       clearInterval(br.ping);br.ping=setInterval(function(){try{w.send(JSON.stringify({ping:1}))}catch(e){}},30000);
