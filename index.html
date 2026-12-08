@@ -287,9 +287,10 @@ var cfg={v:2,auto:true,tf:60,stop:1.2,tp:2,strong:1,bars:20,tpUsd:0,slUsd:0,rfMi
 try{var _c=JSON.parse(localStorage.getItem('gbd_cfg'));if(_c&&_c.cfg&&_c.cfg.v===2){cfg=Object.assign(cfg,_c.cfg);P=_c.P||{};PT=_c.PT||{}}}catch(e){}
 if(!cfg.fx){cfg.fx=1;cfg.fast=false;cfg.tf=300;P={};PT={}}
 function saveCfg(){try{localStorage.setItem('gbd_cfg',JSON.stringify({cfg:cfg,P:P,PT:PT}))}catch(e){}}
-function par(sym){var o=P[sym]||{};return{stop:o.stop||cfg.stop,tp:o.tp||cfg.tp,on:o.on!==false,mode:o.mode||cfg.mode}}
+function par(sym){var o=P[sym]||{};return{stop:o.stop||cfg.stop,tp:o.tp||cfg.tp,on:o.on!==false,mode:o.mode||cfg.mode,strat:o.strat||'brk'}}
+function tfOf(m){return(P[m.sym]&&P[m.sym].tf)||cfg.tf}
 function tpl(p){return p.fixTp?'$'+(+p.fixTp).toFixed(2):p.tpR+'R'}
-function tstop(){return cfg.bars*cfg.tf}
+function tstop(m){return cfg.bars*tfOf(m)}
 var M={},bySym={};
 SYMS.forEach(function(s){M[s[0]]={sym:s[0],name:s[1],C:[],f:null,ready:false,last:0,px:0,cool:0,err:false};});
 function money(v,sign){var a=Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});return(sign?(v<0?'-':'+'):(v<0?'-':''))+'$'+a}
@@ -355,15 +356,10 @@ function onClose(m){
   if(!m.ready||m.C.length<60)return;
   st.checked++;$('chk').textContent='checked '+st.checked;
   var C=m.C,n=C.length,c=C[n-1],a=atr(C,n-1,ATR_N);if(!a)return;
-  var hh=-Infinity,ll=Infinity;for(var i=n-1-BREAK_N;i<n-1;i++){if(C[i].h>hh)hh=C[i].h;if(C[i].l<ll)ll=C[i].l}
-  var rg=c.h-c.l,spike=rg/a,dir=0,why='';
-  if(c.c>hh){dir=1;why='breakout over '+BREAK_N+'m high · range '+spike.toFixed(1)+'× ATR'}
-  else if(c.c<ll){dir=-1;why='breakdown under '+BREAK_N+'m low · range '+spike.toFixed(1)+'× ATR'}
-  else if(spike>=2.2){dir=c.c>=c.o?1:-1;why='spike '+spike.toFixed(1)+'× ATR'}
-  if(dir&&cfg.strong){var cp=rg>0?(c.c-c.l)/rg:.5;if(dir>0?cp<0.6:cp>0.4)dir=0}
-  if(!dir||paused||!par(m.sym).on)return;
-  if(c.t<m.cool)return;m.cool=c.t+6*cfg.tf;
-  queue.push({m:m,dir:dir,why:why,spike:spike,atr:a,close:c.c,at:Date.now()});pump();
+  var pr0=par(m.sym),sg=sig2(C,n-1,pr0.strat),dir=sg?sg.dir:0,why=sg?sg.why:'',spike=(c.h-c.l)/a;
+  if(!dir||paused||!pr0.on)return;
+  if(c.t<m.cool)return;m.cool=c.t+6*tfOf(m);
+  queue.push({m:m,dir:dir,why:why,spike:spike,strat:pr0.strat,atr:a,close:c.c,at:Date.now()});pump();
 }
 function pump(){
   if(busy)return;var q;while(queue.length){q=queue.shift();if(Date.now()-q.at<90000)break;q=null}
@@ -504,7 +500,7 @@ function riskCheck(q){
   if(m.pauseUntil&&tickEpoch<m.pauseUntil)return'paused after 3 losses in a row on this market';
   if(st.dayStart>0&&(st.dayPnl||0)/st.dayStart<=-DAY_LOSS)return'daily loss limit '+(DAY_LOSS*100)+'% reached';
   var cl=C.slice(-60).map(function(x){return x.c}),bias=ema(cl,21)>ema(cl,55)?1:-1;
-  if(bias!==q.dir)return'against the '+(cfg.tf/60)+'m trend (EMA 21/55)';
+  if((q.strat||'brk').indexOf('band')<0&&bias!==q.dir)return'against the '+(tfOf(m)/60)+'m trend (EMA 21/55)';
   if(q.spike>4.5)return'candle too wild '+q.spike.toFixed(1)+'× ATR';
   var avg=0,k=0;for(var i=Math.max(1,n-50);i<n;i++){avg+=tr(C[i],C[i-1]);k++}avg/=k||1;
   if(q.atr<0.5*avg)return'dead market, ATR '+(q.atr/avg).toFixed(1)+'× of average';
@@ -519,7 +515,7 @@ function closePos(p,px,reason,pl){
   if(p.live){var ky=p.opt||(p.tk?(p.ct&&p.ct!=='rf'?'tk'+p.ct:'tk'):p.rf?'rf':'mult');st.ty=st.ty||{};var t0=st.ty[ky]||(st.ty[ky]={n:0,sum:0,stk:0});t0.n++;t0.sum+=pnl;t0.stk+=(p.stake||p.risk||1)}
   if(p.tk){var rc=st.tkRecent=st.tkRecent||[];rc.push(pnl);if(rc.length>100)rc.shift();var rs=rc.reduce(function(x,y){return x+y},0);
     if(rc.length>=100&&rs<-5&&!paused){paused=true;st.tkRecent=[];$('bPause').textContent='Resume';$('bPause').setAttribute('aria-pressed',true);$('face').classList.add('paused');addLog('PAUSE','Fast mode','last 100 trades lost '+money(-rs)+', auto-paused','no edge here','neg')}}
-  var mk=p.m;if(!p.tk){mk.streak=pnl<0?(mk.streak||0)+1:0;}if(!p.tk&&mk.streak>=3){mk.pauseUntil=tickEpoch+30*cfg.tf;mk.streak=0}
+  var mk=p.m;if(!p.tk){mk.streak=pnl<0?(mk.streak||0)+1:0;}if(!p.tk&&mk.streak>=3){mk.pauseUntil=tickEpoch+30*tfOf(mk);mk.streak=0}
   if(st.bal<=0)st.bal=0;
   act('eq');bd('eq','UPDATE');bd('exe',open.length?'LIVE':'FLAT');bd('log','WRITE');
   if(feat===p||!open.length){$('tState').className='ob cl';$('tState').textContent='CLOSED';$('tEx').textContent=fx(px);$('tXw').textContent=reason;$('tPnl').textContent=money(pnl,true);$('tPnl').className='pl'+(pnl<0?' neg':'');
@@ -532,11 +528,11 @@ function onTick(m,q,ep){
   m.px=q;m.last=Date.now();tickEpoch=Math.max(tickEpoch,ep);
   if(TK[m.sym]){m.ready=true;if(cfg.fast)tickLogic(m,q,ep);return}
   for(var i=open.length-1;i>=0;i--){var p=open[i];if(p.m!==m)continue;
-    if(p.live){if(p.opt){if(!cfg.slUsd&&p.dir*(q-p.sl)<=0)sellNow(p,'stop '+p.stopA+' ATR hit');else if(!cfg.tpUsd&&p.dir*(q-p.tp)>=0)sellNow(p,'take-profit '+p.tpR+'R')}else if(!p.rf&&ep-p.te>=tstop())sellNow(p,'time stop '+cfg.bars+' bars');continue}
+    if(p.live){if(p.opt){if(!cfg.slUsd&&p.dir*(q-p.sl)<=0)sellNow(p,'stop '+p.stopA+' ATR hit');else if(!cfg.tpUsd&&p.dir*(q-p.tp)>=0)sellNow(p,'take-profit '+p.tpR+'R')}else if(!p.rf&&ep-p.te>=tstop(m))sellNow(p,'time stop '+cfg.bars+' bars');continue}
     if(p.dir*(q-p.sl)<=0)closePos(p,p.sl,'stop '+p.stopA+' ATR hit');
     else if(p.dir*(q-p.tp)>=0)closePos(p,p.tp,'take-profit '+tpl(p));
-    else if(ep-p.te>=tstop())closePos(p,q,'time stop '+cfg.bars+' bars')}
-  var mm=Math.floor(ep/cfg.tf)*cfg.tf,f=m.f;
+    else if(ep-p.te>=tstop(m))closePos(p,q,'time stop '+cfg.bars+' bars')}
+  var TF=tfOf(m),mm=Math.floor(ep/TF)*TF,f=m.f;
   if(!f){m.f={t:mm,o:q,h:q,l:q,c:q};return}
   if(mm>f.t){if(m.ready){m.C.push(f);if(m.C.length>200)m.C.shift()}m.f={t:mm,o:q,h:q,l:q,c:q};onClose(m)}
   else if(mm===f.t){if(q>f.h)f.h=q;if(q<f.l)f.l=q;f.c=q}
@@ -566,14 +562,14 @@ function connect(){
   var w=ws;
   w.onopen=function(){if(my!==gen)return;lastMsg=Date.now();setConn('ok','deriv live');
     SYMS.forEach(function(s,i){later(function(){if(my!==gen||w.readyState!==1)return;
-      try{if(!TK[s[0]])w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:150,end:'latest',granularity:cfg.tf,style:'candles',req_id:i+1}));w.send(JSON.stringify({ticks:s[0],subscribe:1}))}catch(e){}},i*140)});
+      try{if(!TK[s[0]])w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:150,end:'latest',granularity:tfOf(M[s[0]]),style:'candles',req_id:i+1}));w.send(JSON.stringify({ticks:s[0],subscribe:1}))}catch(e){}},i*140)});
     timers.push(setInterval(function(){try{w.send(JSON.stringify({ping:1}))}catch(e){}},30000))};
   w.onmessage=function(ev){if(my!==gen)return;lastMsg=Date.now();var d;try{d=JSON.parse(ev.data)}catch(e){return}
     if(d.error){var er=d.echo_req||{},sy=er.ticks_history||er.ticks;if(sy&&M[sy]){M[sy].err=true}return}
     if(d.msg_type==='history'&&d.history&&(d.echo_req||{}).count===5000){tkBtData((d.echo_req||{}).ticks_history,d.history.prices||[]);return}
-    if(d.msg_type==='candles'&&d.candles){var er0=d.echo_req||{};if(er0.count===5000){btData(er0.ticks_history,d.candles);return}if(er0.granularity&&er0.granularity!==cfg.tf)return;var sy=(d.echo_req||{}).ticks_history,m=M[sy];if(!m)return;
+    if(d.msg_type==='candles'&&d.candles){var er0=d.echo_req||{};if(er0.count===5000){btData(er0.ticks_history,d.candles,er0.granularity);return}var sy=(d.echo_req||{}).ticks_history,m=M[sy];if(!m)return;if(er0.granularity&&er0.granularity!==tfOf(m))return;
       var C=d.candles.map(function(x){return{t:+x.epoch,o:+x.open,h:+x.high,l:+x.low,c:+x.close}});
-      var cm=Math.floor(Date.now()/(cfg.tf*1000))*cfg.tf;if(C.length&&C[C.length-1].t>=cm){var f=C.pop();m.f=m.f&&m.f.t>=f.t?m.f:f}
+      var cm=Math.floor(Date.now()/(tfOf(m)*1000))*tfOf(m);if(C.length&&C[C.length-1].t>=cm){var f=C.pop();m.f=m.f&&m.f.t>=f.t?m.f:f}
       m.C=C;m.ready=C.length>=60;setConn('ok','deriv live');return}
     if(d.msg_type==='tick'&&d.tick){var t=d.tick,m=M[t.symbol||t.underlying_symbol];if(m){if(t.pip_size!=null)m.pip=+t.pip_size;onTick(m,+t.quote,+t.epoch)}}};
   w.onclose=function(){if(my!==gen)return;retry(my)};
@@ -585,7 +581,7 @@ function clearAll(keepQ){timers.forEach(function(t){clearTimeout(t);clearInterva
 
 
 /* ---------- strategy settings + backtest ---------- */
-function histAll(){var w=ws;if(!w||w.readyState!==1)return;CSYMS.forEach(function(s,i){setTimeout(function(){if(w.readyState===1)try{w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:150,end:'latest',granularity:cfg.tf,style:'candles',req_id:i+1}))}catch(e){}},i*140)})}
+function histAll(){var w=ws;if(!w||w.readyState!==1)return;CSYMS.forEach(function(s,i){setTimeout(function(){if(w.readyState===1)try{w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:150,end:'latest',granularity:tfOf(M[s[0]]),style:'candles',req_id:i+1}))}catch(e){}},i*140)})}
 function setTF(v){cfg.tf=v;CSYMS.forEach(function(s){var m=M[s[0]];m.C=[];m.f=null;m.ready=false;m.cool=0});saveCfg();histAll();noteTxt()}
 function cfgUi(){$('tfSel').value=String(cfg.tf);$('stopSel').value=String(cfg.stop);$('tpSel').value=String(cfg.tp);$('strongChk').checked=!!cfg.strong;
   $('autoChk').checked=!!cfg.auto;$('tpUsd').value=String(cfg.tpUsd||0);$('ttype').value=cfg.ttype||'mult';$('modeSel').value=cfg.mode||'follow';$('rfMin').value=String(cfg.rfMin||5);$('slUsd').value=String(cfg.slUsd||0);var n=Object.keys(P).length,t=n?'Per-market settings from the backtest are active ('+n+' markets). ':'';
@@ -618,6 +614,29 @@ function sigAt(C,i){
   if(a<0.5*avg)return null;
   return{i:i,dir:dir,atr:a}
 }
+function stat(r){var n=r.length,w=0,s=0,gp=0,gl=0;r.forEach(function(x){s+=x;if(x>0){w++;gp+=x}else gl-=x});return{n:n,win:n?w/n:0,exp:n?s/n:0,pf:gl?gp/gl:(gp?99:0)}}
+var TFS=[300,900,3600],STR=['brk','brkS','pull','band','bandS'],SLAB={brk:'breakout',brkS:'breakout, London/NY hours',pull:'pullback to trend',band:'band extreme',bandS:'band extreme, London/NY hours'};
+function inSess(t){var h=Math.floor(t/3600)%24;return h>=7&&h<17}
+function sig2(C,i,strat){
+  if(i<60)return null;var c=C[i],a=atr(C,i,ATR_N);if(!a)return null;
+  if(strat.charAt(strat.length-1)==='S'&&!inSess(c.t))return null;
+  var base=strat.replace('S',''),k,rg=c.h-c.l,spike=rg/a,dir=0,why='',cl=[];
+  for(k=i-59;k<=i;k++)cl.push(C[k].c);
+  var e21=ema(cl,21),bias=e21>ema(cl,55)?1:-1;
+  if(base==='brk'){var hh=-Infinity,ll=Infinity;for(k=i-BREAK_N;k<i;k++){if(C[k].h>hh)hh=C[k].h;if(C[k].l<ll)ll=C[k].l}
+    if(c.c>hh){dir=1;why='breakout over '+BREAK_N+' bar high'}else if(c.c<ll){dir=-1;why='breakdown under '+BREAK_N+' bar low'}else if(spike>=2.2){dir=c.c>=c.o?1:-1;why='spike '+spike.toFixed(1)+'× ATR'}
+    if(dir&&cfg.strong){var cp=rg>0?(c.c-c.l)/rg:.5;if(dir>0?cp<0.6:cp>0.4)dir=0}
+    if(dir&&bias!==dir)dir=0}
+  else if(base==='pull'){if(bias>0&&c.l<=e21&&c.c>e21&&c.c>c.o){dir=1;why='pullback to EMA21 in an uptrend'}else if(bias<0&&c.h>=e21&&c.c<e21&&c.c<c.o){dir=-1;why='pullback to EMA21 in a downtrend'}}
+  else{var mu=0,sd=0;for(k=i-19;k<=i;k++)mu+=C[k].c;mu/=20;for(k=i-19;k<=i;k++)sd+=(C[k].c-mu)*(C[k].c-mu);sd=Math.sqrt(sd/20);
+    if(sd>0){if(c.c>mu+2*sd){dir=1;why='close above the 2σ band'}else if(c.c<mu-2*sd){dir=-1;why='close below the 2σ band'}}}
+  if(!dir)return null;
+  if(strat.indexOf('S')>0)why+=' (London/NY hours)';
+  if(spike>4.5)return null;
+  var avg=0,kk=0;for(k=Math.max(1,i-49);k<=i;k++){avg+=tr(C[k],C[k-1]);kk++}avg/=kk||1;
+  if(a<0.5*avg)return null;
+  return{i:i,dir:dir,atr:a,why:why}
+}
 function simR(C,sg,stop,tp,cost,lo,hi,mode){
   var out=[],busy=-1,last=-1e9,n=C.length;
   sg.forEach(function(s){
@@ -630,48 +649,48 @@ function simR(C,sg,stop,tp,cost,lo,hi,mode){
     if(R0===null){j=end;R0=dr*(C[j].c-e)/sd}
     busy=j;out.push(R0-cost/100*e/sd)})
   return out}
-function stat(r){var n=r.length,w=0,s=0,gp=0,gl=0;r.forEach(function(x){s+=x;if(x>0){w++;gp+=x}else gl-=x});return{n:n,win:n?w/n:0,exp:n?s/n:0,pf:gl?gp/gl:(gp?99:0)}}
-function btData(sym,candles){
-  BT.data[sym]=candles.map(function(x){return{t:+x.epoch,o:+x.open,h:+x.high,l:+x.low,c:+x.close}});
+function btData(sym,candles,gran){
+  BT.data[sym+'|'+gran]=candles.map(function(x){return{t:+x.epoch,o:+x.open,h:+x.high,l:+x.low,c:+x.close}});
   if(Object.keys(BT.data).length>=BT.want)btRun()}
 function btStart(){
   if(cfg.fast)return tkBtStart();
   if(!ws||ws.readyState!==1||conn!=='ok'){$('btNote').textContent='Not connected to the Deriv feed.';return}
-  BT.data={};BT.want=CSYMS.length;BT.rec=null;$('btApply').disabled=true;$('btRun').disabled=true;$('btNote').textContent='Loading 5000 '+(cfg.tf/60)+'m candles per market...';
-  var w=ws;CSYMS.forEach(function(s,i){setTimeout(function(){if(w.readyState===1)try{w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:5000,end:'latest',granularity:cfg.tf,style:'candles',req_id:2000+i}))}catch(e){}},i*500)});
-  clearTimeout(BT.timer);BT.timer=setTimeout(function(){if($('btRun').disabled&&Object.keys(BT.data).length){BT.want=0;btRun()}else if($('btRun').disabled){$('btRun').disabled=false;$('btNote').textContent='No data came back. Try again.'}},CSYMS.length*500+25000)}
+  BT.data={};BT.want=CSYMS.length*TFS.length;BT.rec=null;$('btApply').disabled=true;$('btRun').disabled=true;$('btNote').textContent='Loading 5000 candles for 5m, 15m and 1h on each pair...';
+  var w=ws,j=0;CSYMS.forEach(function(s){TFS.forEach(function(tf){var d=j++*450;setTimeout(function(){if(w.readyState===1)try{w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:5000,end:'latest',granularity:tf,style:'candles',req_id:2000+Math.floor(d/450)}))}catch(e){}},d)})});
+  clearTimeout(BT.timer);BT.timer=setTimeout(function(){if($('btRun').disabled&&Object.keys(BT.data).length){BT.want=0;btRun()}else if($('btRun').disabled){$('btRun').disabled=false;$('btNote').textContent='No data came back. Try again.'}},j*450+25000)}
 function btRun(){
-  BT.tk=0;
-  clearTimeout(BT.timer);var cost=+$('btCost').value||0,rows=[],STOPS=[1,1.5,2,3],TPS=[0.5,1,1.5,2,3];
+  BT.tk=0;clearTimeout(BT.timer);var cost=+$('btCost').value||0,rows=[],STOPS=[1,1.5,2,3],TPS=[0.5,1,1.5,2,3];
   CSYMS.forEach(function(s){
-    var C=BT.data[s[0]];if(!C||C.length<400){rows.push({sym:s[0],name:s[1],bad:1});return}
-    var sg=[];for(var i=60;i<C.length-1;i++){var x=sigAt(C,i);if(x)sg.push(x)}
-    var n=C.length,cut=Math.floor(n*.7),cur=stat(simR(C,sg,cfg.stop,cfg.tp,cost,60,n,cfg.mode)),best=null;
-    ['follow','fade'].forEach(function(md){STOPS.forEach(function(a){TPS.forEach(function(b){var r=stat(simR(C,sg,a,b,cost,60,cut,md));if(r.n>=15&&(!best||r.exp>best.is.exp))best={stop:a,tp:b,mode:md,is:r}})})});
-    var oos=best?stat(simR(C,sg,best.stop,best.tp,cost,cut,n,best.mode)):null;
-    rows.push({sym:s[0],name:s[1],n:n,cur:cur,best:best,oos:oos,keep:!!(oos&&oos.n>=25&&oos.exp>0.1&&best.is.exp>0)})});
-  BT.rec=rows;$('btRun').disabled=false;$('btApply').disabled=false;btRender(rows,cost);if(BT.auto){BT.auto=false;applyBt(true)}}
+    var best=null,tried=0,have=0,sets={};
+    TFS.forEach(function(tf){var C=BT.data[s[0]+'|'+tf];if(!C||C.length<400)return;have++;var n=C.length,cut=Math.floor(n*.7);
+      STR.forEach(function(st){var sg=[];for(var i=60;i<n-1;i++){var x=sig2(C,i,st);if(x)sg.push(x)}
+        if(sg.length<20)return;sets[tf+st]=sg;
+        ['follow','fade'].forEach(function(md){STOPS.forEach(function(a){TPS.forEach(function(b){var r=tstat(simR(C,sg,a,b,cost,60,cut,md));tried++;if(r.n>=20&&(!best||r.exp>best.is.exp))best={tf:tf,strat:st,stop:a,tp:b,mode:md,is:r}})})})})});
+    if(!have){rows.push({sym:s[0],name:s[1],bad:1});return}
+    var oos=null;if(best){var C2=BT.data[s[0]+'|'+best.tf];oos=tstat(simR(C2,sets[best.tf+best.strat],best.stop,best.tp,cost,Math.floor(C2.length*.7),C2.length,best.mode))}
+    rows.push({sym:s[0],name:s[1],tried:tried,best:best,oos:oos,keep:!!(oos&&oos.n>=30&&oos.z>=2.5&&oos.exp>0.1&&best.is.exp>0)})});
+  BT.rec=rows;BT.tk=0;$('btRun').disabled=false;$('btApply').disabled=false;btRender(rows,cost);if(BT.auto){BT.auto=false;applyBt(true)}}
 function pc(v){return(v*100).toFixed(0)+'%'}function xr(v){return(v>=0?'+':'')+v.toFixed(2)+'R'}
+function tfl(t){return t>=3600?(t/3600)+'h':(t/60)+'m'}
 function btRender(rows,cost){
-  var h='<thead><tr><th>Market</th><th>Now: trades</th><th>win</th><th>avg</th><th>Best on old 70%</th><th>Then on new 30%: trades</th><th>win</th><th>avg</th><th></th></tr></thead><tbody>';
-  var any=false;
+  var h='<thead><tr><th>Market</th><th>Best on old 70% (of '+(rows[0]&&rows[0].tried||0)+' tried)</th><th>New 30%: trades</th><th>win</th><th>avg</th><th>z</th><th></th></tr></thead><tbody>',any=false;
   rows.forEach(function(r){
-    if(r.bad){h+='<tr><td>'+esc(r.name)+'</td><td colspan="8">no data</td></tr>';return}
+    if(r.bad){h+='<tr><td>'+esc(r.name)+'</td><td colspan="6">no data</td></tr>';return}
     if(r.keep)any=true;
-    h+='<tr><td><b>'+esc(r.name)+'</b></td><td>'+r.cur.n+'</td><td>'+pc(r.cur.win)+'</td><td class="'+(r.cur.exp>0?'g':'r')+'">'+xr(r.cur.exp)+'</td>'+
-      (r.best?'<td>'+r.best.mode+', stop '+r.best.stop+' / target '+r.best.tp+'R</td><td>'+r.oos.n+'</td><td>'+pc(r.oos.win)+'</td><td class="'+(r.oos.exp>0?'g':'r')+'">'+xr(r.oos.exp)+'</td>':'<td colspan="4">too few signals</td>')+
+    h+='<tr><td><b>'+esc(r.name)+'</b></td>'+(r.best?'<td>'+SLAB[r.best.strat]+', '+tfl(r.best.tf)+', '+r.best.mode+', stop '+r.best.stop+' / target '+r.best.tp+'R</td><td>'+r.oos.n+'</td><td>'+pc(r.oos.win)+'</td><td class="'+(r.oos.exp>0?'g':'r')+'">'+xr(r.oos.exp)+'</td><td>'+r.oos.z.toFixed(1)+'</td>':'<td colspan="5">too few signals</td>')+
       '<td><span class="vd '+(r.keep?'k':'o')+'">'+(r.keep?'KEEP':'OFF')+'</span></td></tr>'});
   $('btT').innerHTML=h+'</tbody>';
-  $('btNote').textContent=(cfg.tf/60)+'m candles, cost '+cost+'% of position per trade';
-  $('btH').textContent=any?'KEEP means the best settings from the old 70% also made money on the newer 30%, which the search never saw. That is a hint, not a promise. Press Apply to use these settings and switch the other markets off.':'No market made money on the newer 30% with settings picked from the older 70%. On this data the strategy shows no edge. Applying turns every market off, so the bot only watches.'}
+  $('btNote').textContent='5 strategies x 3 timeframes (5m, 15m, 1h), cost '+cost+'% of position per trade';
+  $('btH').textContent=any?'KEEP needs 30+ trades on the newer 30% with a clearly positive result (z of 2.5 or more) from settings picked on the older 70%. It is a hint, not a promise. Press Apply to use these settings and switch the other markets off.':'Nothing made money on the newer 30% by a margin worth trusting, after trying hundreds of combinations per pair. On this data there is no edge to trade. Applying turns every market off, so the bot only watches.'}
 $('btRun').addEventListener('click',btStart);
 function applyBt(auto){
-  if(!BT.rec)return;P={};var k=0,lines=[];
+  if(!BT.rec||BT.tk)return;P={};var k=0,lines=[];
   BT.rec.forEach(function(r){if(r.bad)return;
-    if(r.keep){k++;P[r.sym]={stop:r.best.stop,tp:r.best.tp,mode:r.best.mode,on:true,kept:true};lines.push(r.name+': '+r.best.mode+', stop '+r.best.stop+', target '+r.best.tp+'R')}
+    if(r.keep){k++;P[r.sym]={stop:r.best.stop,tp:r.best.tp,mode:r.best.mode,strat:r.best.strat,tf:r.best.tf,on:true,kept:true};lines.push(r.name+': '+SLAB[r.best.strat]+', '+tfl(r.best.tf)+', '+r.best.mode)}
     else{if(!auto)P[r.sym]={on:false};lines.push(r.name+': no edge found')}});
+  CSYMS.forEach(function(s){var m=M[s[0]],t=tfOf(m);if(m.tfNow!==t){m.tfNow=t;m.C=[];m.f=null;m.ready=false;m.cool=0}});histAll();
   saveCfg();cfgUi();$('btNote').textContent=(auto?'Auto-applied. ':'Applied. ')+k+' markets on.';
-  $('autoNote').textContent='Auto: '+lines.join(' \u00b7 ')+(k||mode!=='live'?'':'. Live trading waits until a market passes.')}
+  $('autoNote').textContent='Auto: '+lines.join(' · ')+(k||mode!=='live'?'':'. Live trading waits until a market passes.')}
 $('btApply').addEventListener('click',function(){if(BT.tk)applyTk(false);else applyBt(false)});
 function autoBt(){var tries=0,iv=setInterval(function(){tries++;var ok=(cfg.fast?TKS:CSYMS).every(function(s){return M[s[0]].ready});if(ok||tries>40){clearInterval(iv);if(ws&&conn==='ok'&&cfg.auto){BT.auto=true;btStart()}}},1000)}
 
