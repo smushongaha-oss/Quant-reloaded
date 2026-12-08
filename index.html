@@ -288,10 +288,10 @@ details.adv{border-top:1px dashed var(--line);padding-top:8px}details.adv>.ar{ma
 'use strict';
 var $=function(i){return document.getElementById(i)};
 var EPS=['wss://ws.derivws.com/websockets/v3?app_id=1089','wss://ws.binaryws.com/websockets/v3?app_id=1089','wss://api.derivws.com/trading/v1/options/ws/public'];
-var SYMS=[['frxEURUSD','EUR/USD'],['frxGBPUSD','GBP/USD'],['frxUSDJPY','USD/JPY'],['frxAUDUSD','AUD/USD'],['frxXAUUSD','XAU/USD'],['1HZ100V','V100 1s'],['1HZ75V','V75 1s'],['1HZ10V','V10 1s']];
+var SYMS=[['frxEURUSD','EUR/USD'],['frxGBPUSD','GBP/USD'],['frxUSDJPY','USD/JPY'],['frxAUDUSD','AUD/USD'],['frxXAUUSD','XAU/USD'],['cryBTCUSD','BTC/USD'],['cryETHUSD','ETH/USD'],['1HZ100V','V100 1s'],['1HZ75V','V75 1s'],['1HZ10V','V10 1s']];
 var TK={'1HZ100V':1,'1HZ75V':1,'1HZ10V':1},CSYMS=SYMS.filter(function(s){return!TK[s[0]]}),TKS=SYMS.filter(function(s){return TK[s[0]]}),PAYOUT=0.9,PAYS={eo:0.95,dif:0.09};
 var BREAK_N=30,ATR_N=14,CHASE=0.35,MAX_OPEN=3,DAY_LOSS=0.03,KEYS={paper:'gbd_v1',demo:'gbd_demo',live:'gbd_live'},FALL=[10,20,30,50,100,200,300,500,750,1000],B0='https://api.derivws.com/trading/v1/options/accounts';
-var cfg={v:2,auto:true,tf:60,stop:1.2,tp:2,strong:1,bars:20,tpUsd:0,slUsd:0,rfMin:5,mode:'follow',ttype:'mult',fast:false,tk:{k:3,mode:'follow',d:1,stake:1,ct:'rf',smart:1},ea:{on:false,strat:'brk',mode:'follow',tf:900,stop:1.5,tp:1.5,risk:0.5,hold:20,dl:3,pairs:{frxEURUSD:1,frxGBPUSD:1,frxUSDJPY:1,frxAUDUSD:1,frxXAUUSD:1}}},P={},PT={};
+var cfg={v:2,auto:true,tf:60,stop:1.2,tp:2,strong:1,bars:20,tpUsd:0,slUsd:0,rfMin:5,mode:'follow',ttype:'mult',fast:false,tk:{k:3,mode:'follow',d:1,stake:1,ct:'rf',smart:1},ea:{on:false,strat:'brk',mode:'follow',tf:900,stop:1.5,tp:1.5,risk:0.5,hold:20,dl:3,pairs:{frxEURUSD:1,frxGBPUSD:1,frxUSDJPY:1,frxAUDUSD:1,frxXAUUSD:1,cryBTCUSD:1,cryETHUSD:1}}},P={},PT={};
 try{var _c=JSON.parse(localStorage.getItem('gbd_cfg'));if(_c&&_c.cfg&&_c.cfg.v===2){cfg=Object.assign(cfg,_c.cfg);P=_c.P||{};PT=_c.PT||{}}}catch(e){}
 if(!cfg.fx){cfg.fx=1;cfg.fast=false;cfg.tf=300;P={};PT={}}
 function saveCfg(){try{localStorage.setItem('gbd_cfg',JSON.stringify({cfg:cfg,P:P,PT:PT}))}catch(e){}}
