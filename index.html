@@ -261,6 +261,14 @@ details.adv{border-top:1px dashed var(--line);padding-top:8px}details.adv>.ar{ma
     </div>
     <div class="ar" id="liveBox" hidden><label class="chk warn"><input type="checkbox" id="liveOk"> I understand live orders use real money and I can lose it</label><label for="liveWord">Type LIVE</label><input id="liveWord" autocomplete="off" size="5"></div>
     <div class="brst" id="autoNote"></div>
+    <details class="adv" id="eaBox"><summary>EA (set your own strategy)</summary>
+      <div class="ar"><label for="eaStrat">Strategy</label><select id="eaStrat"><option value="brk">Breakout</option><option value="brkS">Breakout, London/NY hours</option><option value="pull">Pullback to trend</option><option value="band">Band extreme</option><option value="bandS">Band extreme, London/NY hours</option></select><label for="eaMode">Signal</label><select id="eaMode"><option value="follow">Follow</option><option value="fade">Fade</option></select><label for="eaTf">Timeframe</label><select id="eaTf"><option value="300">5m</option><option value="900">15m</option><option value="3600">1h</option></select></div>
+      <div class="ar"><label for="eaStop">Stop (x ATR)</label><input id="eaStop" type="number" min="0.3" step="0.1" value="1.5"><label for="eaTp">Target (R)</label><input id="eaTp" type="number" min="0.3" step="0.1" value="1.5"><label for="eaRisk">Risk %</label><input id="eaRisk" type="number" min="0.1" max="5" step="0.1" value="0.5"><label for="eaHold">Hold (bars)</label><input id="eaHold" type="number" min="1" step="1" value="20"><label for="eaDl">Day stop %</label><input id="eaDl" type="number" min="0.5" max="20" step="0.5" value="3"></div>
+      <div class="ar" id="eaPairs"></div>
+      <div class="ar"><button id="eaBtn" type="button">Start EA</button></div>
+      <div class="brst" id="eaNote"></div>
+    </details>
+    
     <details class="adv"><summary>Advanced</summary>
       <div class="ar"><label class="chk"><input type="checkbox" id="autoChk"> Auto: pick trade type and settings</label></div>
       <div class="ar"><label for="ttype">Trade type</label><select id="ttype"><option value="mult">Multipliers (Rise/Fall if none)</option><option value="turbo">Turbos</option><option value="vanilla">Vanillas</option><option value="rf">Rise/Fall</option></select><label for="modeSel">Signal</label><select id="modeSel"><option value="follow">Follow breakout</option><option value="fade">Fade breakout</option></select><label for="tfSel">Candles</label><select id="tfSel"><option value="60">1 min</option><option value="300">5 min</option></select><label for="stopSel">Stop (ATR)</label><select id="stopSel"><option>1</option><option>1.2</option><option>1.5</option><option>2</option><option>3</option></select><label for="tpSel">Target (R)</label><select id="tpSel"><option>1</option><option>1.5</option><option>2</option><option>3</option></select><label for="slUsd">Stop loss $</label><select id="slUsd"><option value="0">Off (use risk %)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="tpUsd">Take profit $</label><select id="tpUsd"><option value="0">Off (use R)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="rfMin">Rise/Fall length</label><select id="rfMin"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option></select><label class="chk"><input type="checkbox" id="strongChk"> strong close only</label><span class="brst" id="cfgNote"></span></div>
@@ -283,12 +291,12 @@ var EPS=['wss://ws.derivws.com/websockets/v3?app_id=1089','wss://ws.binaryws.com
 var SYMS=[['frxEURUSD','EUR/USD'],['frxGBPUSD','GBP/USD'],['frxUSDJPY','USD/JPY'],['frxAUDUSD','AUD/USD'],['frxXAUUSD','XAU/USD'],['1HZ100V','V100 1s'],['1HZ75V','V75 1s'],['1HZ10V','V10 1s']];
 var TK={'1HZ100V':1,'1HZ75V':1,'1HZ10V':1},CSYMS=SYMS.filter(function(s){return!TK[s[0]]}),TKS=SYMS.filter(function(s){return TK[s[0]]}),PAYOUT=0.9,PAYS={eo:0.95,dif:0.09};
 var BREAK_N=30,ATR_N=14,CHASE=0.35,MAX_OPEN=3,DAY_LOSS=0.03,KEYS={paper:'gbd_v1',demo:'gbd_demo',live:'gbd_live'},FALL=[10,20,30,50,100,200,300,500,750,1000],B0='https://api.derivws.com/trading/v1/options/accounts';
-var cfg={v:2,auto:true,tf:60,stop:1.2,tp:2,strong:1,bars:20,tpUsd:0,slUsd:0,rfMin:5,mode:'follow',ttype:'mult',fast:false,tk:{k:3,mode:'follow',d:1,stake:1,ct:'rf',smart:1}},P={},PT={};
+var cfg={v:2,auto:true,tf:60,stop:1.2,tp:2,strong:1,bars:20,tpUsd:0,slUsd:0,rfMin:5,mode:'follow',ttype:'mult',fast:false,tk:{k:3,mode:'follow',d:1,stake:1,ct:'rf',smart:1},ea:{on:false,strat:'brk',mode:'follow',tf:900,stop:1.5,tp:1.5,risk:0.5,hold:20,dl:3,pairs:{frxEURUSD:1,frxGBPUSD:1,frxUSDJPY:1,frxAUDUSD:1,frxXAUUSD:1}}},P={},PT={};
 try{var _c=JSON.parse(localStorage.getItem('gbd_cfg'));if(_c&&_c.cfg&&_c.cfg.v===2){cfg=Object.assign(cfg,_c.cfg);P=_c.P||{};PT=_c.PT||{}}}catch(e){}
 if(!cfg.fx){cfg.fx=1;cfg.fast=false;cfg.tf=300;P={};PT={}}
 function saveCfg(){try{localStorage.setItem('gbd_cfg',JSON.stringify({cfg:cfg,P:P,PT:PT}))}catch(e){}}
-function par(sym){var o=P[sym]||{};return{stop:o.stop||cfg.stop,tp:o.tp||cfg.tp,on:o.on!==false,mode:o.mode||cfg.mode,strat:o.strat||'brk'}}
-function tfOf(m){return(P[m.sym]&&P[m.sym].tf)||cfg.tf}
+function par(sym){if(cfg.ea&&cfg.ea.on){var e=cfg.ea;return{stop:e.stop,tp:e.tp,on:!!e.pairs[sym],mode:e.mode,strat:e.strat}}var o=P[sym]||{};return{stop:o.stop||cfg.stop,tp:o.tp||cfg.tp,on:o.on!==false,mode:o.mode||cfg.mode,strat:o.strat||'brk'}}
+function tfOf(m){if(cfg.ea&&cfg.ea.on)return cfg.ea.tf;return(P[m.sym]&&P[m.sym].tf)||cfg.tf}
 function tpl(p){return p.fixTp?'$'+(+p.fixTp).toFixed(2):p.tpR+'R'}
 function tstop(m){return cfg.bars*tfOf(m)}
 var M={},bySym={};
@@ -496,6 +504,7 @@ function sellNow(p,why){if(p.selling&&Date.now()-(p.sa||0)<5000)return;p.selling
 function riskCheck(q){
   var m=q.m,C=m.C,n=C.length;
   if(Date.now()-m.last>10000)return'stale feed, market may be closed';
+  if(mode==='live'&&cfg.ea&&cfg.ea.on)return'EA mode runs on paper or demo only';
   if(mode==='live'&&cfg.auto&&!(P[m.sym]&&P[m.sym].kept))return'live is off here until the backtest finds an edge on this market';
   if(m.pauseUntil&&tickEpoch<m.pauseUntil)return'paused after 3 losses in a row on this market';
   if(st.dayStart>0&&(st.dayPnl||0)/st.dayStart<=-DAY_LOSS)return'daily loss limit '+(DAY_LOSS*100)+'% reached';
@@ -903,6 +912,30 @@ $('tkStake').addEventListener('change',function(){cfg.tk.stake=Math.max(1,+this.
 setInterval(function(){if(cfg.fast&&!BT.tdone&&conn==='ok'&&TKS.every(function(s){return M[s[0]].px})){BT.tdone=1;BT.auto=true;tkBtStart()}},1500);
 setInterval(function(){liveUi()},500);
 setInterval(chips,2000);
+
+/* ---------- EA panel: manual strategy settings, same inputs as the MT5 EA ---------- */
+function reloadTf(){CSYMS.forEach(function(s){var m=M[s[0]],t=tfOf(m);if(m.tfNow!==t){m.tfNow=t;m.C=[];m.f=null;m.ready=false;m.cool=0}});histAll()}
+function eaRead(){var e=cfg.ea;e.strat=$('eaStrat').value;e.mode=$('eaMode').value;e.tf=+$('eaTf').value;e.stop=Math.max(.3,+$('eaStop').value||1.5);e.tp=Math.max(.3,+$('eaTp').value||1.5);e.risk=Math.min(5,Math.max(.1,+$('eaRisk').value||.5));e.hold=Math.max(1,Math.round(+$('eaHold').value||20));e.dl=Math.min(20,Math.max(.5,+$('eaDl').value||3));
+  e.pairs={};CSYMS.forEach(function(s){var c=$('eaP_'+s[0]);if(c&&c.checked)e.pairs[s[0]]=1})}
+function eaUi(){var e=cfg.ea;$('eaStrat').value=e.strat;$('eaMode').value=e.mode;$('eaTf').value=String(e.tf);$('eaStop').value=String(e.stop);$('eaTp').value=String(e.tp);$('eaRisk').value=String(e.risk);$('eaHold').value=String(e.hold);$('eaDl').value=String(e.dl);
+  CSYMS.forEach(function(s){var c=$('eaP_'+s[0]);if(c)c.checked=!!e.pairs[s[0]]});
+  $('eaBtn').textContent=e.on?'Stop EA':'Start EA';$('eaBtn').className=e.on?'on':'';
+  var n=Object.keys(e.pairs).length,be=Math.round(100/(1+e.tp/e.stop*1)*1)/1;
+  $('eaNote').textContent=e.on?'EA running on '+n+' pairs: '+SLAB[e.strat]+', '+tfl(e.tf)+', '+(e.mode==='follow'?'follow':'fade')+', stop '+e.stop+' ATR, target '+e.tp+'R, risk '+e.risk+'% per trade. Needs about '+Math.round(100*e.stop/(e.stop+e.tp))+'% winning trades to break even before costs.':'EA is stopped. Set the inputs, then press Start EA. Runs on paper or demo only.'}
+function eaApply(){var e=cfg.ea;cfg.bars=e.hold;DAY_LOSS=e.dl/100;st.risk=e.risk/100;reloadTf();saveCfg();save();cfgUi();eaUi();noteTxt()}
+$('eaBtn').addEventListener('click',function(){
+  var e=cfg.ea;
+  if(!e.on){
+    if(mode==='live'){$('eaNote').textContent='EA mode runs on paper or demo only. Switch Account first.';return}
+    if(open.length){$('eaNote').textContent='Close the open positions before starting the EA.';return}
+    eaRead();if(!Object.keys(e.pairs).length){$('eaNote').textContent='Tick at least one pair.';return}
+    e.on=true;eaApply();$('autoNote').textContent='EA mode: your settings override the backtest settings.';chip('EA STARTED','a')}
+  else{if(open.length){$('eaNote').textContent='Close the open positions before stopping the EA.';return}e.on=false;saveCfg();reloadTf();cfgUi();eaUi();chip('EA STOPPED','a')}});
+['eaStrat','eaMode','eaTf','eaStop','eaTp','eaRisk','eaHold','eaDl'].forEach(function(id){$(id).addEventListener('change',function(){if(cfg.ea.on&&open.length){eaUi();return}eaRead();if(cfg.ea.on)eaApply();else{saveCfg();eaUi()}})});
+(function(){var h='';CSYMS.forEach(function(s){h+='<label class="chk"><input type="checkbox" id="eaP_'+s[0]+'"> '+esc(s[1])+'</label>'});$('eaPairs').innerHTML=h;
+  CSYMS.forEach(function(s){$('eaP_'+s[0]).addEventListener('change',function(){if(cfg.ea.on&&open.length){eaUi();return}eaRead();if(cfg.ea.on)eaApply();else{saveCfg();eaUi()}})})})();
+if(cfg.ea.on){cfg.bars=cfg.ea.hold;DAY_LOSS=cfg.ea.dl/100}
+eaUi();
 cfgUi();syncModeUi();restoreLog();resetPanel();renderStats();chips();chip('SCANNER · WATCHING '+SYMS.length+' MARKETS','a');
 $('v-eq').textContent=money(st.bal)+' · '+st.closes+' closes';
 connect();
