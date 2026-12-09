@@ -1,1 +1,784 @@
+#!/usr/bin/env python3
+"""
+deriv_desk_bot.py - autonomous BTC + EURUSD multiplier bot for Deriv.
 
+Strategy : EMA trend + pullback on closed candles, ATR stop, fixed R target.
+Safety   : demo by default, live needs --live AND a typed/env account confirmation,
+           every trade carries a server-side stop loss and take profit, daily loss cap,
+           loss streak cooldown, session + blackout filters, cost gate, edge-decay halt,
+           STOP-file kill switch, full decision log.
+
+This is the whole project in one file. No config file is needed: every setting is in
+DEFAULTS below. To override some, create config.json next to this file with only the keys
+you want to change, for example {"risk_pct": 0.25, "instruments": {"BTC": {"enabled": false}}}.
+
+SETUP
+  pip install websockets aiohttp
+  export DERIV_APP_ID=...        your registered app id
+  export DERIV_TOKEN=...         personal access token (new API) or API token (legacy API)
+  export DERIV_ACCOUNT_ID=...    new API only: the demo OR real account id
+  Keep the token in the environment only. Never paste it into chat or commit it to git.
+  Set "api" to "legacy" in DEFAULTS or config.json if your app id and token are legacy ones.
+
+RUN ORDER (do not skip steps)
+  python deriv_desk_bot.py --selftest   offline checks, no network
+  python deriv_desk_bot.py --dry        demo account, logs signals and real proposals, places nothing
+  python deriv_desk_bot.py              demo account, places orders (run 4 to 6 weeks, 100+ trades)
+  python deriv_desk_bot.py --live       real money. Needs DERIV_LIVE_CONFIRM=<account id> or a typed
+                                        confirmation. Caps risk at 1% and stake at $50 until you raise them.
+  The bot refuses to start if the account type does not match the flag.
+
+SAFETY
+  Every order has a server-side stop loss and take profit. Daily loss cap, loss-streak cooldown,
+  session filter, news blackouts (UTC windows in blackouts.txt, e.g. "EURUSD 2026-12-18 13:30-14:00"),
+  cost gate on the real commission, edge-decay halt (use --reset-halt after review).
+  Kill switch: create a file named STOP next to this script. It sells everything and exits.
+  Ctrl-C stops the bot but leaves open trades on their server-side stop and target.
+
+VERIFY BEFORE TRUSTING
+  Symbols (cryBTCUSD, frxEURUSD) and multiplier values are read from contracts_for when possible,
+  otherwise from DEFAULTS. Field names follow Deriv's docs but were not run against Deriv from the
+  build sandbox, so expect small fixes during the demo dry run. Multipliers can lose the full stake.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import csv
+import json
+import logging
+import math
+import os
+import signal
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+UTC = timezone.utc
+HERE = Path(__file__).resolve().parent
+log = logging.getLogger("bot")
+
+DEFAULTS = {
+    "api": "new",                  # "new" = PAT + OTP WebSocket, "legacy" = app_id + token
+    "currency": "USD",
+    "start_equity": 1000.0,        # used only if the balance call fails
+    "risk_pct": 0.5,               # percent of equity risked per trade (hard max 2)
+    "live_risk_pct_cap": 1.0,      # extra cap when --live
+    "live_stake_cap": 50.0,        # max stake per trade when --live, raise on purpose
+    "min_stake": 1.0,
+    "daily_loss_pct": 3.0,
+    "max_consec_losses": 3,
+    "cooldown_min": 60,
+    "max_trades_day": 8,
+    "max_open_total": 2,
+    "timeframe_sec": 300,
+    "ema_fast": 20,
+    "ema_slow": 50,
+    "atr_len": 14,
+    "atr_stop_mult": 1.5,
+    "rr": 2.0,
+    "max_hold_bars": 24,
+    "max_stop_share": 0.5,         # stop loss may use at most this share of the stake
+    "assumed_win_rate": 0.40,      # conservative guess used by the cost gate
+    "min_expectancy_R": 0.05,
+    "min_target_cost_ratio": 2.0,
+    "commission_bp_fallback": 5.0, # used if the proposal does not report commission
+    "edge_decay_window": 30,
+    "edge_decay_floor_R": -0.30,
+    "instruments": {
+        "BTC": {
+            "enabled": True, "symbol": "cryBTCUSD", "multipliers": [5, 10, 15, 20, 30],
+            "sessions_utc": [[0, 24]], "fx_hours": False, "skip_weekends": False,
+            "min_stop_bp": 25, "extra_cost_bp": 1.0,
+        },
+        "EURUSD": {
+            "enabled": True, "symbol": "frxEURUSD", "multipliers": [30, 50, 100, 200, 300],
+            "sessions_utc": [[8, 17]], "fx_hours": True, "skip_weekends": True,
+            "min_stop_bp": 6, "extra_cost_bp": 0.5,
+        },
+    },
+}
+
+
+# ----------------------------------------------------------------- helpers
+def deep_merge(a: dict, b: dict) -> dict:
+    for k, v in b.items():
+        if isinstance(v, dict) and isinstance(a.get(k), dict):
+            deep_merge(a[k], v)
+        else:
+            a[k] = v
+    return a
+
+
+def load_config(path: str | None) -> dict:
+    cfg = json.loads(json.dumps(DEFAULTS))
+    if path and Path(path).exists():
+        deep_merge(cfg, json.loads(Path(path).read_text()))
+    cfg["risk_pct"] = min(float(cfg["risk_pct"]), 2.0)
+    return cfg
+
+
+def hour_f(dt: datetime) -> float:
+    return dt.hour + dt.minute / 60 + dt.second / 3600
+
+
+def fx_open(dt: datetime) -> bool:
+    wd, h = dt.weekday(), hour_f(dt)          # Monday = 0 ... Sunday = 6
+    if wd == 4 and h >= 22:
+        return False
+    if wd == 5:
+        return False
+    if wd == 6 and h < 22:
+        return False
+    return True
+
+
+def in_sessions(dt: datetime, sessions) -> bool:
+    h = hour_f(dt)
+    return any(s <= h < e for s, e in sessions)
+
+
+def load_blackouts(path: Path):
+    """Lines like:  2026-12-18 13:30-14:00   or   EURUSD 2026-12-18 13:30-14:00   (UTC)."""
+    out = []
+    if not path.exists():
+        return out
+    for line in path.read_text().splitlines():
+        line = line.split("#")[0].strip()
+        if not line:
+            continue
+        parts = line.split()
+        tag = None
+        if parts[0].upper() in ("BTC", "EURUSD", "ALL"):
+            tag = parts.pop(0).upper()
+        try:
+            a, b = parts[1].split("-")
+            s = datetime.strptime(f"{parts[0]} {a}", "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
+            e = datetime.strptime(f"{parts[0]} {b}", "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
+            out.append((tag, s, e))
+        except Exception:
+            log.warning("ignored bad blackout line: %s", line)
+    return out
+
+
+def blacked_out(bl, name: str, now: datetime) -> bool:
+    return any(t in (None, "ALL", name) and s <= now < e for t, s, e in bl)
+
+
+# -------------------------------------------------------------- indicators
+def ema(vals, n):
+    k, e, out = 2 / (n + 1), None, []
+    for v in vals:
+        e = v if e is None else v * k + e * (1 - k)
+        out.append(e)
+    return out
+
+
+def atr(candles, n):
+    trs, prev = [], None
+    for c in candles:
+        h, l = c["high"], c["low"]
+        trs.append(h - l if prev is None else max(h - l, abs(h - prev), abs(l - prev)))
+        prev = c["close"]
+    if len(trs) < n:
+        return None
+    a = sum(trs[:n]) / n
+    for tr in trs[n:]:
+        a = (a * (n - 1) + tr) / n
+    return a
+
+
+def get_signal(candles, cfg):
+    """candles: closed candles, oldest first. Returns dict or None."""
+    need = max(cfg["ema_slow"], cfg["atr_len"]) + 8
+    if len(candles) < need:
+        return None
+    closes = [c["close"] for c in candles]
+    ef, es = ema(closes, cfg["ema_fast"]), ema(closes, cfg["ema_slow"])
+    a = atr(candles, cfg["atr_len"])
+    if not a:
+        return None
+    c0, c1 = candles[-1], candles[-2]
+    up = ef[-1] > es[-1] and es[-1] > es[-6]
+    dn = ef[-1] < es[-1] and es[-1] < es[-6]
+    side = None
+    if up and c1["low"] <= ef[-2] and c0["close"] > ef[-1] and c0["close"] > c0["open"]:
+        side = "long"
+    elif dn and c1["high"] >= ef[-2] and c0["close"] < ef[-1] and c0["close"] < c0["open"]:
+        side = "short"
+    if not side:
+        return None
+    return {"side": side, "entry": c0["close"], "atr": a, "stop_dist": a * cfg["atr_stop_mult"]}
+
+
+def size_multiplier(risk_usd, stop_frac, allowed, max_share):
+    """Largest multiplier whose stop uses at most max_share of the stake. Returns (m, stake)."""
+    ok = [m for m in sorted(allowed) if m * stop_frac <= max_share]
+    if not ok or stop_frac <= 0:
+        return None
+    m = max(ok)
+    return m, round(risk_usd / (m * stop_frac), 2)
+
+
+def cost_gate(cfg, stop_bp, cost_bp):
+    wr, rr = cfg["assumed_win_rate"], cfg["rr"]
+    cost_r = cost_bp / stop_bp
+    exp_r = wr * rr - (1 - wr) - cost_r
+    ratio = rr * stop_bp / cost_bp if cost_bp > 0 else math.inf
+    ok = exp_r >= cfg["min_expectancy_R"] and ratio >= cfg["min_target_cost_ratio"]
+    return ok, exp_r, ratio
+
+
+# ------------------------------------------------------------------- state
+class State:
+    def __init__(self, path: Path):
+        self.path = path
+        self.d = {"day": "", "day_start_equity": 0.0, "day_pnl_usd": 0.0, "trades_today": 0,
+                  "consec_losses": 0, "cooldown_until": 0.0, "recent_R": [],
+                  "halted": False, "halt_reason": "", "open": {}}
+        if path.exists():
+            try:
+                self.d.update(json.loads(path.read_text()))
+            except Exception:
+                log.warning("state file unreadable, starting fresh")
+
+    def save(self):
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.d, indent=1))
+        tmp.replace(self.path)
+
+    def roll_day(self, now: datetime, equity: float):
+        day = now.strftime("%Y-%m-%d")
+        if self.d["day"] != day:
+            self.d.update(day=day, day_start_equity=equity, day_pnl_usd=0.0, trades_today=0, consec_losses=0)
+            self.save()
+
+
+# --------------------------------------------------------------- transport
+class DerivError(Exception):
+    def __init__(self, err):
+        self.err = err if isinstance(err, dict) else {"message": str(err)}
+        super().__init__(f"{self.err.get('code', '')} {self.err.get('message', '')}".strip())
+
+
+class Deriv:
+    def __init__(self, cfg, app_id, token, account_id, want_live):
+        self.cfg, self.app_id, self.token, self.account_id = cfg, app_id, token, account_id
+        self.want_live = want_live
+        self.ws = None
+        self.rid = 0
+        self.pending: dict[int, asyncio.Future] = {}
+        self.poc_q: dict[str, asyncio.Queue] = {}
+        self.closed = asyncio.Event()
+        self.tasks: list[asyncio.Task] = []
+        self.sym_key = "symbol" if cfg["api"] == "legacy" else "underlying_symbol"
+        self.hist_variant = 0
+
+    async def _ws_url(self) -> str:
+        if self.cfg["api"] == "legacy":
+            return f"wss://ws.derivws.com/websockets/v3?app_id={self.app_id}"
+        import aiohttp
+        url = f"https://api.derivws.com/trading/v1/options/accounts/{self.account_id}/otp"
+        headers = {"Authorization": f"Bearer {self.token}", "Deriv-App-ID": self.app_id}
+        async with aiohttp.ClientSession() as s:
+            async with s.post(url, headers=headers, timeout=aiohttp.ClientTimeout(total=20)) as r:
+                body = await r.json()
+                if r.status >= 300:
+                    raise DerivError({"code": f"HTTP{r.status}", "message": json.dumps(body)[:300]})
+        return body["data"]["url"]
+
+    async def connect(self):
+        import websockets
+        url = await self._ws_url()
+        if self.cfg["api"] != "legacy":      # the OTP url already encodes demo or real
+            if self.want_live and "/ws/demo" in url:
+                raise SystemExit("--live was set but this account id connects to DEMO. Check DERIV_ACCOUNT_ID.")
+            if not self.want_live and "/ws/real" in url:
+                raise SystemExit("This account id connects to REAL money but --live was not set. Refusing to run.")
+        self.closed.clear()
+        self.ws = await websockets.connect(url, ping_interval=None, max_size=2 ** 22, open_timeout=20)
+        self.tasks = [asyncio.create_task(self._read()), asyncio.create_task(self._ping())]
+        if self.cfg["api"] == "legacy":
+            r = await self.call({"authorize": self.token})
+            virtual = bool(r.get("authorize", {}).get("is_virtual"))
+            if self.want_live and virtual:
+                raise SystemExit("--live was set but this token is a DEMO account.")
+            if not self.want_live and not virtual:
+                raise SystemExit("This token is a REAL account but --live was not set. Refusing to run.")
+        log.info("connected (%s api, %s)", self.cfg["api"], "LIVE" if self.want_live else "demo")
+
+    async def close(self):
+        for t in self.tasks:
+            t.cancel()
+        if self.ws:
+            try:
+                await self.ws.close()
+            except Exception:
+                pass
+        self.closed.set()
+
+    async def _ping(self):
+        while True:
+            await asyncio.sleep(25)
+            try:
+                await self.ws.send(json.dumps({"ping": 1}))
+            except Exception:
+                return
+
+    async def _read(self):
+        try:
+            async for raw in self.ws:
+                msg = json.loads(raw)
+                rid = msg.get("req_id")
+                fut = self.pending.pop(rid, None) if rid is not None else None
+                if fut and not fut.done():
+                    fut.set_result(msg)
+                    continue
+                if "proposal_open_contract" in msg:
+                    poc = msg["proposal_open_contract"] or {}
+                    q = self.poc_q.get(str(poc.get("contract_id")))
+                    if q:
+                        q.put_nowait(poc)
+        except Exception as e:
+            log.warning("socket reader stopped: %s", e)
+        finally:
+            for f in self.pending.values():
+                if not f.done():
+                    f.set_exception(ConnectionError("socket closed"))
+            self.pending.clear()
+            self.closed.set()
+
+    async def call(self, payload: dict, timeout: float = 20):
+        if self.closed.is_set() or not self.ws:
+            raise ConnectionError("socket not connected")
+        self.rid += 1
+        rid = self.rid
+        fut = asyncio.get_running_loop().create_future()
+        self.pending[rid] = fut
+        await self.ws.send(json.dumps({**payload, "req_id": rid}))
+        try:
+            msg = await asyncio.wait_for(fut, timeout)
+        finally:
+            self.pending.pop(rid, None)
+        err = msg.get("error") or (msg.get("errors") or [None])[0]
+        if err:
+            raise DerivError(err)
+        return msg
+
+    async def call_sym(self, payload: dict, symbol: str):
+        """Send with the symbol field name this API generation uses, fall back to the other once."""
+        keys = [self.sym_key, "symbol" if self.sym_key == "underlying_symbol" else "underlying_symbol"]
+        for i, k in enumerate(keys):
+            try:
+                r = await self.call({**payload, k: symbol})
+                self.sym_key = k
+                return r
+            except DerivError as e:
+                if i == 0 and ("symbol" in str(e).lower() or "validation" in str(e).lower()):
+                    continue
+                raise
+
+    async def candles(self, symbol: str, gran: int, count: int):
+        builders = [
+            lambda: {"ticks_history": symbol, "style": "candles", "granularity": gran, "count": count, "end": "latest"},
+            lambda: {"ticks_history": 1, "underlying_symbol": symbol, "style": "candles", "granularity": gran, "count": count, "end": "latest"},
+        ]
+        order = [self.hist_variant, 1 - self.hist_variant]
+        last = None
+        for idx in order:
+            try:
+                r = await self.call(builders[idx]())
+                self.hist_variant = idx
+                rows = r.get("candles") or []
+                return [{"epoch": int(c["epoch"]), "open": float(c["open"]), "high": float(c["high"]),
+                         "low": float(c["low"]), "close": float(c["close"])} for c in rows]
+            except DerivError as e:
+                last = e
+        raise last
+
+    async def subscribe_poc(self, cid: str):
+        q: asyncio.Queue = asyncio.Queue()
+        self.poc_q[str(cid)] = q
+        r = await self.call({"proposal_open_contract": 1, "contract_id": int(cid), "subscribe": 1})
+        q.put_nowait(r.get("proposal_open_contract") or {})
+        return q
+
+
+# --------------------------------------------------------------------- bot
+class Bot:
+    def __init__(self, cfg, api: Deriv, args):
+        self.cfg, self.api, self.args = cfg, api, args
+        self.live = args.live
+        self.state = State(HERE / ("state_live.json" if self.live else "state_demo.json"))
+        self.tag = "live" if self.live else "demo"
+        self.equity = float(cfg["start_equity"])
+        self.mults = {n: list(ic["multipliers"]) for n, ic in cfg["instruments"].items()}
+        self.blackouts = load_blackouts(HERE / "blackouts.txt")
+        self.stop_evt = asyncio.Event()
+        self.watchers: dict[str, asyncio.Task] = {}
+        self.dec_path = HERE / f"decisions_{self.tag}.jsonl"
+        self.trades_path = HERE / f"trades_{self.tag}.csv"
+        if args.reset_halt:
+            self.state.d.update(halted=False, halt_reason="")
+            self.state.save()
+
+    # ---- logging
+    def decision(self, name, **kw):
+        rec = {"t": datetime.now(UTC).isoformat(timespec="seconds"), "inst": name, **kw}
+        with self.dec_path.open("a") as f:
+            f.write(json.dumps(rec) + "\n")
+        log.info("%s %s", name, {k: v for k, v in kw.items() if k != "vetoes"} | ({"vetoes": kw["vetoes"]} if kw.get("vetoes") else {}))
+
+    def log_trade(self, row: dict):
+        new = not self.trades_path.exists()
+        with self.trades_path.open("a", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(row))
+            if new:
+                w.writeheader()
+            w.writerow(row)
+
+    # ---- account
+    async def refresh_equity(self):
+        try:
+            r = await self.api.call({"balance": 1})
+            self.equity = float(r["balance"]["balance"])
+        except Exception as e:
+            log.warning("balance read failed, using %.2f: %s", self.equity, e)
+
+    async def discover(self):
+        for name, ic in self.cfg["instruments"].items():
+            if not ic["enabled"]:
+                continue
+            try:
+                r = await self.api.call({"contracts_for": ic["symbol"], "currency": self.cfg["currency"]})
+                for c in (r.get("contracts_for") or {}).get("available", []):
+                    rng = c.get("multiplier_range")
+                    if rng and str(c.get("contract_type", "")).startswith("MULT"):
+                        self.mults[name] = sorted(int(x) for x in rng)
+                        break
+            except Exception as e:
+                log.warning("%s: could not read multipliers, using config %s (%s)", name, self.mults[name], e)
+            log.info("%s multipliers: %s", name, self.mults[name])
+
+    # ---- veto list (mirrors the dashboard)
+    def vetoes(self, name, ic, now, sig_ready=True):
+        d, c, v = self.state.d, self.cfg, []
+        def chk(ok, label):
+            if not ok:
+                v.append(label)
+        chk(not d["halted"], f"halted: {d['halt_reason']}")
+        chk(not (HERE / "STOP").exists(), "STOP file present")
+        if ic["fx_hours"]:
+            chk(fx_open(now), "FX market closed")
+        if ic["skip_weekends"]:
+            chk(now.weekday() < 5, "weekend")
+        chk(in_sessions(now, ic["sessions_utc"]), "outside session hours")
+        chk(not blacked_out(self.blackouts, name, now), "news blackout window")
+        loss_cap = c["daily_loss_pct"] / 100 * d["day_start_equity"]
+        chk(d["day_pnl_usd"] > -loss_cap, "daily loss cap reached")
+        chk(d["trades_today"] < c["max_trades_day"], "max trades per day")
+        chk(time.time() >= d["cooldown_until"], "cooldown after loss streak")
+        chk(not any(p["inst"] == name for p in d["open"].values()), f"{name} already has an open trade")
+        chk(len(d["open"]) < c["max_open_total"], "max open trades")
+        return v
+
+    # ---- main per-bar logic
+    async def on_bar(self, name):
+        ic, c, now = self.cfg["instruments"][name], self.cfg, datetime.now(UTC)
+        tf = c["timeframe_sec"]
+        rows = await self.api.candles(ic["symbol"], tf, 120)
+        closed = [x for x in rows if x["epoch"] + tf <= time.time() + 1]
+        if not closed or time.time() - (closed[-1]["epoch"] + tf) > 2 * tf:
+            self.decision(name, action="skip", reason="stale candles or market closed")
+            return
+        sig = get_signal(closed, c)
+        if not sig:
+            return
+        await self.refresh_equity()
+        self.state.roll_day(now, self.equity)
+        v = self.vetoes(name, ic, now)
+        entry, stop_frac = sig["entry"], sig["stop_dist"] / sig["entry"]
+        stop_bp = stop_frac * 1e4
+        if stop_bp < ic["min_stop_bp"]:
+            v.append(f"stop {stop_bp:.1f} bp is below the {ic['min_stop_bp']} bp noise floor")
+        risk_pct = min(c["risk_pct"], c["live_risk_pct_cap"] if self.live else 2.0)
+        risk_usd = round(self.equity * risk_pct / 100, 2)
+        sized = size_multiplier(risk_usd, stop_frac, self.mults[name], c["max_stop_share"])
+        if not sized:
+            v.append("no allowed multiplier keeps the stop inside the stake")
+        if v:
+            self.decision(name, action="veto", side=sig["side"], vetoes=v)
+            return
+        mult, stake = sized
+        if self.live and stake > c["live_stake_cap"]:
+            stake = c["live_stake_cap"]
+            risk_usd = round(stake * mult * stop_frac, 2)
+        if stake < c["min_stake"]:
+            self.decision(name, action="veto", side=sig["side"], vetoes=[f"stake {stake} below minimum, account too small for this stop"])
+            return
+        rr = c["rr"]
+        req = {"proposal": 1, "amount": stake, "basis": "stake", "currency": c["currency"],
+               "contract_type": "MULTUP" if sig["side"] == "long" else "MULTDOWN", "multiplier": mult,
+               "limit_order": {"stop_loss": risk_usd, "take_profit": round(risk_usd * rr, 2)}}
+        try:
+            p = (await self.api.call_sym(req, ic["symbol"]))["proposal"]
+        except DerivError as e:
+            self.decision(name, action="veto", side=sig["side"], vetoes=[f"proposal rejected: {e}"])
+            return
+        comm = p.get("commission")
+        comm_bp = (float(comm) / (stake * mult) * 1e4) if comm not in (None, "") else c["commission_bp_fallback"]
+        cost_bp = comm_bp + ic["extra_cost_bp"]
+        ok, exp_r, ratio = cost_gate(c, stop_bp, cost_bp)
+        info = dict(side=sig["side"], stake=stake, mult=mult, risk_usd=risk_usd, stop_bp=round(stop_bp, 1),
+                    cost_bp=round(cost_bp, 2), exp_R=round(exp_r, 3), target_cost=round(ratio, 2))
+        if not ok:
+            self.decision(name, action="veto", vetoes=["cost gate failed"], **info)
+            return
+        if self.args.dry:
+            self.decision(name, action="dry-run, would buy", **info)
+            return
+        try:
+            b = (await self.api.call({"buy": p["id"], "price": float(p.get("ask_price", stake))}))["buy"]
+        except DerivError as e:
+            self.decision(name, action="buy failed", error=str(e), **info)
+            return
+        cid = str(b["contract_id"])
+        self.state.d["open"][cid] = {"inst": name, "side": sig["side"], "risk": risk_usd, "stake": stake,
+                                     "mult": mult, "stop_bp": stop_bp, "cost_bp": cost_bp, "t": time.time()}
+        self.state.d["trades_today"] += 1
+        self.state.save()
+        self.decision(name, action="BUY", contract_id=cid, **info)
+        self.start_watch(cid)
+
+    # ---- position watching
+    def start_watch(self, cid):
+        if cid not in self.watchers or self.watchers[cid].done():
+            self.watchers[cid] = asyncio.create_task(self.watch(cid))
+
+    async def watch(self, cid):
+        pos = self.state.d["open"].get(cid)
+        if not pos:
+            return
+        max_age = self.cfg["max_hold_bars"] * self.cfg["timeframe_sec"]
+        q = await self.api.subscribe_poc(cid)
+        sold_req = False
+        while True:
+            try:
+                poc = await asyncio.wait_for(q.get(), 30)
+            except asyncio.TimeoutError:
+                poc = {}
+            if poc.get("is_sold") in (1, True):
+                return self.finalize(cid, poc)
+            if not sold_req and time.time() - pos["t"] > max_age:
+                sold_req = True
+                try:
+                    await self.api.call({"sell": int(cid), "price": 0})
+                    log.info("time stop: sold %s", cid)
+                except DerivError as e:
+                    log.warning("time-stop sell failed: %s", e)
+
+    def finalize(self, cid, poc):
+        pos = self.state.d["open"].pop(cid, None)
+        if not pos:
+            return
+        d = self.state.d
+        profit = float(poc.get("profit", 0) or 0)
+        r = profit / pos["risk"] if pos["risk"] else 0.0
+        d["day_pnl_usd"] += profit
+        d["recent_R"] = (d["recent_R"] + [round(r, 3)])[-self.cfg["edge_decay_window"]:]
+        if profit < 0:
+            d["consec_losses"] += 1
+            if d["consec_losses"] >= self.cfg["max_consec_losses"]:
+                d["cooldown_until"] = time.time() + self.cfg["cooldown_min"] * 60
+                d["consec_losses"] = 0
+                log.warning("loss streak: cooling down for %d min", self.cfg["cooldown_min"])
+        else:
+            d["consec_losses"] = 0
+        w = self.cfg["edge_decay_window"]
+        if len(d["recent_R"]) >= w and sum(d["recent_R"]) / w < self.cfg["edge_decay_floor_R"]:
+            d["halted"], d["halt_reason"] = True, f"edge decay: last {w} trades average {sum(d['recent_R'])/w:.2f}R"
+            log.error("HALTED: %s (restart with --reset-halt after review)", d["halt_reason"])
+        self.state.save()
+        self.log_trade({"time_utc": datetime.now(UTC).isoformat(timespec="seconds"), "mode": self.tag,
+                        "inst": pos["inst"], "side": pos["side"], "stake": pos["stake"], "mult": pos["mult"],
+                        "risk_usd": pos["risk"], "stop_bp": round(pos["stop_bp"], 1),
+                        "cost_bp": round(pos["cost_bp"], 2), "profit_usd": round(profit, 2), "R": round(r, 3)})
+        log.info("closed %s %s %+.2fR (%+.2f USD) | day %+.2f", pos["inst"], pos["side"], r, profit, d["day_pnl_usd"])
+
+    async def close_all(self):
+        for cid in list(self.state.d["open"]):
+            try:
+                await self.api.call({"sell": int(cid), "price": 0})
+                log.info("kill switch: sold %s", cid)
+            except Exception as e:
+                log.warning("could not sell %s: %s", cid, e)
+
+    # ---- loops
+    async def instrument_loop(self, name):
+        tf = self.cfg["timeframe_sec"]
+        while not self.stop_evt.is_set():
+            wait = tf - (time.time() % tf) + 3
+            try:
+                await asyncio.wait_for(self.stop_evt.wait(), wait)
+                return
+            except asyncio.TimeoutError:
+                pass
+            try:
+                await self.on_bar(name)
+            except DerivError as e:
+                log.warning("%s: api error: %s", name, e)
+
+    async def killswitch_loop(self):
+        while not self.stop_evt.is_set():
+            await asyncio.sleep(2)
+            if (HERE / "STOP").exists():
+                log.error("STOP file found: closing everything and exiting")
+                await self.close_all()
+                self.stop_evt.set()
+
+    async def heartbeat_loop(self):
+        while not self.stop_evt.is_set():
+            await asyncio.sleep(3600)
+            d = self.state.d
+            log.info("heartbeat: equity %.2f | day pnl %+.2f | trades today %d | open %d | halted=%s",
+                     self.equity, d["day_pnl_usd"], d["trades_today"], len(d["open"]), d["halted"])
+
+    async def run(self):
+        backoff = 2
+        names = [n for n, ic in self.cfg["instruments"].items() if ic["enabled"]]
+        while not self.stop_evt.is_set():
+            tasks = []
+            try:
+                await self.api.connect()
+                backoff = 2
+                await self.refresh_equity()
+                self.state.roll_day(datetime.now(UTC), self.equity)
+                await self.discover()
+                for cid in list(self.state.d["open"]):
+                    self.start_watch(cid)
+                tasks = [asyncio.create_task(self.instrument_loop(n)) for n in names]
+                tasks += [asyncio.create_task(self.killswitch_loop()), asyncio.create_task(self.heartbeat_loop())]
+                gone = asyncio.create_task(self.api.closed.wait())
+                stop = asyncio.create_task(self.stop_evt.wait())
+                done, _ = await asyncio.wait(tasks + [gone, stop], return_when=asyncio.FIRST_COMPLETED)
+                for t in done:
+                    if t in tasks and t.exception():
+                        log.error("task crashed: %r", t.exception())
+                for t in tasks + [gone, stop]:
+                    t.cancel()
+            except (DerivError, ConnectionError, OSError, asyncio.TimeoutError) as e:
+                log.error("connection problem: %s", e)
+            finally:
+                for w in self.watchers.values():
+                    w.cancel()
+                self.watchers.clear()
+                await self.api.close()
+            if self.stop_evt.is_set():
+                break
+            log.info("reconnecting in %ds (open trades keep their server-side stop and target)", backoff)
+            await asyncio.sleep(backoff)
+            backoff = min(backoff * 2, 60)
+
+
+# ---------------------------------------------------------------- selftest
+def selftest():
+    cfg = load_config(None)
+    n = 0
+    def ok(cond, msg):
+        nonlocal n
+        assert cond, msg
+        n += 1
+    ok(abs(ema([1, 1, 1, 1], 3)[-1] - 1) < 1e-12, "ema flat")
+    flat = [{"high": 11, "low": 9, "close": 10, "open": 10, "epoch": i} for i in range(60)]
+    ok(abs(atr(flat, 14) - 2) < 1e-9, "atr flat range 2")
+    ok(get_signal(flat, cfg) is None, "no signal on flat data")
+    up = []
+    for i in range(90):
+        p = 100 + i
+        up.append({"open": p - 0.5, "high": p + 0.3, "low": p - 0.8, "close": p, "epoch": i})
+    up[-2] = {"open": 188, "high": 189, "low": 120, "close": 188.5, "epoch": 88}
+    up[-1] = {"open": 188.5, "high": 191, "low": 188, "close": 190, "epoch": 89}
+    s = get_signal(up, cfg)
+    ok(s and s["side"] == "long", "long pullback signal")
+    dn = [{"open": c["open"], "high": c["high"], "low": c["low"], "close": c["close"], "epoch": c["epoch"]} for c in up]
+    m = size_multiplier(5.0, 0.01, [5, 10, 30, 100], 0.5)
+    ok(m == (30, 16.67), f"sizing picks 30x, got {m}")
+    ok(size_multiplier(5.0, 0.2, [5, 10], 0.5) is None, "stop too wide for any multiplier")
+    ok(m[0] * 0.01 * m[1] > 4.9, "risk reconstructs to about $5")
+    g_ok, e, r = cost_gate(cfg, stop_bp=40, cost_bp=4)
+    ok(g_ok and e > 0.05, "gate passes with cheap cost")
+    g_bad, *_ = cost_gate(cfg, stop_bp=10, cost_bp=6)
+    ok(not g_bad, "gate fails when cost eats the stop")
+    ok(fx_open(datetime(2026, 12, 9, 12, tzinfo=UTC)), "Wednesday open")
+    ok(not fx_open(datetime(2026, 12, 12, 12, tzinfo=UTC)), "Saturday closed")
+    ok(not fx_open(datetime(2026, 12, 11, 23, tzinfo=UTC)), "Friday 23:00 closed")
+    ok(fx_open(datetime(2026, 12, 13, 22, 30, tzinfo=UTC)), "Sunday 22:30 open")
+    ok(in_sessions(datetime(2026, 12, 9, 9, tzinfo=UTC), [[8, 17]]), "in London hours")
+    p = HERE / "_bl_test.txt"
+    p.write_text("# test\nEURUSD 2026-12-18 13:30-14:00\n2026-12-19 00:00-01:00\nbad line\n")
+    bl = load_blackouts(p)
+    p.unlink()
+    ok(blacked_out(bl, "EURUSD", datetime(2026, 12, 18, 13, 45, tzinfo=UTC)), "blackout hit")
+    ok(not blacked_out(bl, "BTC", datetime(2026, 12, 18, 13, 45, tzinfo=UTC)), "tagged blackout skips BTC")
+    ok(blacked_out(bl, "BTC", datetime(2026, 12, 19, 0, 30, tzinfo=UTC)), "untagged blackout hits all")
+    ok(load_config(None)["risk_pct"] <= 2.0, "risk clamp")
+    print(f"selftest passed ({n} checks)")
+
+
+# -------------------------------------------------------------------- main
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", default=str(HERE / "config.json"))
+    ap.add_argument("--live", action="store_true", help="trade the real account (see README)")
+    ap.add_argument("--dry", action="store_true", help="evaluate signals and proposals, place no orders")
+    ap.add_argument("--reset-halt", action="store_true", help="clear an edge-decay halt after you reviewed it")
+    ap.add_argument("--selftest", action="store_true")
+    args = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
+                        handlers=[logging.StreamHandler(), logging.FileHandler(HERE / "bot.log")])
+    if args.selftest:
+        return selftest()
+    cfg = load_config(args.config)
+    app_id, token, acct = os.environ.get("DERIV_APP_ID", ""), os.environ.get("DERIV_TOKEN", ""), os.environ.get("DERIV_ACCOUNT_ID", "")
+    if not app_id or not token or (cfg["api"] == "new" and not acct):
+        sys.exit("Set DERIV_APP_ID, DERIV_TOKEN and (new API) DERIV_ACCOUNT_ID in the environment.")
+    if args.live:
+        want = os.environ.get("DERIV_LIVE_CONFIRM", "")
+        if want != acct:
+            if sys.stdin.isatty():
+                want = input(f"LIVE MONEY. Type the account id ({acct or 'legacy token'}) to confirm: ").strip()
+            if want != acct:
+                sys.exit("Live trading not confirmed. Set DERIV_LIVE_CONFIRM to the account id, or confirm at the prompt.")
+        lock_name = "bot_live.lock"
+    else:
+        lock_name = "bot_demo.lock"
+    lock = HERE / lock_name
+    if lock.exists() and time.time() - lock.stat().st_mtime < 3600 * 24 * 7:
+        log.warning("lock file %s exists. Another instance may be running. Delete it if not.", lock_name)
+        sys.exit(1)
+    lock.write_text(str(os.getpid()))
+    api = Deriv(cfg, app_id, token, acct, args.live)
+    bot = Bot(cfg, api, args)
+
+    async def runner():
+        loop = asyncio.get_running_loop()
+        for sg in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(sg, bot.stop_evt.set)
+            except NotImplementedError:
+                pass
+        log.info("starting %s | %s | risk %.2f%% | instruments %s",
+                 "LIVE" if args.live else "demo", "DRY RUN" if args.dry else "orders enabled",
+                 cfg["risk_pct"], [n for n, i in cfg["instruments"].items() if i["enabled"]])
+        await bot.run()
+
+    try:
+        asyncio.run(runner())
+    finally:
+        lock.unlink(missing_ok=True)
+        log.info("stopped. Open trades, if any, keep their server-side stop loss and take profit.")
+
+
+if __name__ == "__main__":
+    main()
