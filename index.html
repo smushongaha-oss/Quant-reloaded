@@ -251,6 +251,7 @@ details.adv{border-top:1px dashed var(--line);padding-top:8px}details.adv>.ar{ma
     </section>
   </div>
   <div class="acct">
+    <div class="ar"><label for="tfMain">Timeframe</label><select id="tfMain"><option value="auto">Auto (backtest picks)</option><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option><option value="14400">4 hours</option></select></div>
     <div class="ar"><label for="speedSel">Speed</label><select id="speedSel"><option value="normal">Normal (candles)</option><option value="fast">Fast (1s ticks)</option></select></div>
     <div class="ar"><label for="mode">Account</label><select id="mode"><option value="paper">Paper (simulated)</option><option value="demo">Deriv demo</option><option value="live">Deriv live (real money)</option></select><span class="brst" id="brSt"></span></div>
     <div class="ar" id="brBox" hidden>
@@ -262,7 +263,7 @@ details.adv{border-top:1px dashed var(--line);padding-top:8px}details.adv>.ar{ma
     <div class="ar" id="liveBox" hidden><label class="chk warn"><input type="checkbox" id="liveOk"> I understand live orders use real money and I can lose it</label><label for="liveWord">Type LIVE</label><input id="liveWord" autocomplete="off" size="5"></div>
     <div class="brst" id="autoNote"></div>
     <details class="adv" id="eaBox"><summary>EA (set your own strategy)</summary>
-      <div class="ar"><label for="eaStrat">Strategy</label><select id="eaStrat"><option value="mom">Quick momentum (practice)</option><option value="brk">Breakout</option><option value="brkS">Breakout, London/NY hours</option><option value="pull">Pullback to trend</option><option value="band">Band extreme</option><option value="bandS">Band extreme, London/NY hours</option></select><label for="eaMode">Signal</label><select id="eaMode"><option value="follow">Follow</option><option value="fade">Fade</option></select><label for="eaTf">Timeframe</label><select id="eaTf"><option value="60">1m</option><option value="300">5m</option><option value="900">15m</option><option value="3600">1h</option></select></div>
+      <div class="ar"><label for="eaStrat">Strategy</label><select id="eaStrat"><option value="mom">Quick momentum (practice)</option><option value="brk">Breakout</option><option value="brkS">Breakout, London/NY hours</option><option value="pull">Pullback to trend</option><option value="band">Band extreme</option><option value="bandS">Band extreme, London/NY hours</option></select><label for="eaMode">Signal</label><select id="eaMode"><option value="follow">Follow</option><option value="fade">Fade</option></select><label for="eaTf">Timeframe</label><select id="eaTf"><option value="60">1m</option><option value="120">2m</option><option value="180">3m</option><option value="300">5m</option><option value="600">10m</option><option value="900">15m</option><option value="1800">30m</option><option value="3600">1h</option><option value="14400">4h</option></select></div>
       <div class="ar"><label for="eaStop">Stop (x ATR)</label><input id="eaStop" type="number" min="0.3" step="0.1" value="1.5"><label for="eaTp">Target (R)</label><input id="eaTp" type="number" min="0.3" step="0.1" value="1.5"><label for="eaRisk">Risk %</label><input id="eaRisk" type="number" min="0.1" max="5" step="0.1" value="0.5"><label for="eaHold">Hold (bars)</label><input id="eaHold" type="number" min="1" step="1" value="20"><label for="eaDl">Day stop %</label><input id="eaDl" type="number" min="0.5" max="20" step="0.5" value="3"></div>
       <div class="ar" id="eaPairs"></div>
       <div class="ar"><button id="eaBtn" type="button">Start EA</button><button id="eaPrac" type="button">Practice: more trades</button></div>
@@ -271,7 +272,7 @@ details.adv{border-top:1px dashed var(--line);padding-top:8px}details.adv>.ar{ma
     
     <details class="adv"><summary>Advanced</summary>
       <div class="ar"><label class="chk"><input type="checkbox" id="autoChk"> Auto: pick trade type and settings</label></div>
-      <div class="ar"><label for="ttype">Trade type</label><select id="ttype"><option value="mult">Multipliers (Rise/Fall if none)</option><option value="turbo">Turbos</option><option value="vanilla">Vanillas</option><option value="rf">Rise/Fall</option></select><label for="modeSel">Signal</label><select id="modeSel"><option value="follow">Follow breakout</option><option value="fade">Fade breakout</option></select><label for="tfSel">Candles</label><select id="tfSel"><option value="60">1 min</option><option value="300">5 min</option></select><label for="stopSel">Stop (ATR)</label><select id="stopSel"><option>1</option><option>1.2</option><option>1.5</option><option>2</option><option>3</option></select><label for="tpSel">Target (R)</label><select id="tpSel"><option>1</option><option>1.5</option><option>2</option><option>3</option></select><label for="slUsd">Stop loss $</label><select id="slUsd"><option value="0">Off (use risk %)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="tpUsd">Take profit $</label><select id="tpUsd"><option value="0">Off (use R)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="rfMin">Rise/Fall length</label><select id="rfMin"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option></select><label class="chk"><input type="checkbox" id="strongChk"> strong close only</label><span class="brst" id="cfgNote"></span></div>
+      <div class="ar"><label for="ttype">Trade type</label><select id="ttype"><option value="mult">Multipliers (Rise/Fall if none)</option><option value="turbo">Turbos</option><option value="vanilla">Vanillas</option><option value="rf">Rise/Fall</option></select><label for="modeSel">Signal</label><select id="modeSel"><option value="follow">Follow breakout</option><option value="fade">Fade breakout</option></select><label for="tfSel">Candles</label><select id="tfSel"><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option><option value="14400">4 hours</option></select><label for="stopSel">Stop (ATR)</label><select id="stopSel"><option>1</option><option>1.2</option><option>1.5</option><option>2</option><option>3</option></select><label for="tpSel">Target (R)</label><select id="tpSel"><option>1</option><option>1.5</option><option>2</option><option>3</option></select><label for="slUsd">Stop loss $</label><select id="slUsd"><option value="0">Off (use risk %)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="tpUsd">Take profit $</label><select id="tpUsd"><option value="0">Off (use R)</option><option value="0.5">0.50</option><option value="1">1.00</option><option value="2">2.00</option><option value="3">3.00</option><option value="5">5.00</option></select><label for="rfMin">Rise/Fall length</label><select id="rfMin"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option></select><label class="chk"><input type="checkbox" id="strongChk"> strong close only</label><span class="brst" id="cfgNote"></span></div>
       <div class="ar"><label for="tkK">Fast: ticks in a row</label><select id="tkK"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select><label for="tkMode">Then</label><select id="tkMode"><option value="follow">Follow</option><option value="fade">Fade</option></select><label for="tkD">Contract ticks</label><select id="tkD"><option>1</option><option>2</option><option>3</option><option>5</option></select><label for="tkCt">Contract</label><select id="tkCt"><option value="rf">Rise/Fall</option><option value="eo">Even/Odd</option><option value="dif">Differs</option></select><label for="tkSmart">Entries</label><select id="tkSmart"><option value="1">Learn on the fly</option><option value="0">Fixed</option></select><label for="tkStake">Stake $</label><input id="tkStake" type="number" min="1" step="1" value="1"></div>
       <div class="ar"><label for="maxStake">Max stake $</label><input id="maxStake" type="number" min="1" step="1" value="10"><label for="risk">Risk</label><select id="risk"><option value="0.005">0.5%</option><option value="0.01">1%</option><option value="0.02">2%</option></select><label for="bstart">Reset to</label><select id="bstart"><option value="100">$100</option><option value="1000" selected>$1,000</option><option value="10000">$10,000</option></select><button id="bRest" type="button">Reset account</button><button id="bProbe" type="button">Check contract prices</button></div>
       <pre class="brst" id="probeOut" style="margin:0;white-space:pre-wrap"></pre>
@@ -296,7 +297,7 @@ try{var _c=JSON.parse(localStorage.getItem('gbd_cfg'));if(_c&&_c.cfg&&_c.cfg.v==
 if(!cfg.fx){cfg.fx=1;cfg.fast=false;cfg.tf=300;P={};PT={}}
 function saveCfg(){try{localStorage.setItem('gbd_cfg',JSON.stringify({cfg:cfg,P:P,PT:PT}))}catch(e){}}
 function par(sym){if(cfg.ea&&cfg.ea.on){var e=cfg.ea;return{stop:e.stop,tp:e.tp,on:!!e.pairs[sym],mode:e.mode,strat:e.strat}}var o=P[sym]||{};return{stop:o.stop||cfg.stop,tp:o.tp||cfg.tp,on:o.on!==false,mode:o.mode||cfg.mode,strat:o.strat||'brk'}}
-function tfOf(m){if(cfg.ea&&cfg.ea.on)return cfg.ea.tf;return(P[m.sym]&&P[m.sym].tf)||cfg.tf}
+function tfOf(m){if(cfg.ea&&cfg.ea.on)return cfg.ea.tf;if(cfg.tfLock)return cfg.tf;return(P[m.sym]&&P[m.sym].tf)||cfg.tf}
 function tpl(p){return p.fixTp?'$'+(+p.fixTp).toFixed(2):p.tpR+'R'}
 function tstop(m){return cfg.bars*tfOf(m)}
 var M={},bySym={};
@@ -418,6 +419,7 @@ function pickType(sym){
   var known=av.filter(function(k){return ty[k]&&ty[k].n>=MIN});
   if(known.length){known.sort(function(a,b){return ret(b)-ret(a)});if(mode==='demo'||ret(known[0])>0)return known[0]}
   return av.indexOf('mult')>=0?'mult':av[0]}
+function exitPx(p,pc,pf){if(p.mult&&p.stake&&p.entry){var x=p.entry+p.dir*pf/(p.stake*p.mult)*p.entry;if(isFinite(x)&&x>0)return x}var v=+pc.sell_spot||+pc.exit_tick||+pc.current_spot||0;return v>0?v:p.m.px}
 function learnCap(sym,msg){var m=/lower than\s*([\d.]+)/i.exec(String(msg));if(m&&+m[1]>0)br.cap[sym]=+m[1];var n=/higher than\s*([\d.]+)/i.exec(String(msg));if(n&&+n[1]>0){br.minS=br.minS||{};br.minS[sym]=+n[1]}}
 function minFix(sym,stake){var mn=(br.minS||{})[sym];return mn&&stake<mn?mn:stake}
 function placeLive(p,q,side,done){
@@ -594,11 +596,13 @@ function clearAll(keepQ){timers.forEach(function(t){clearTimeout(t);clearInterva
 /* ---------- strategy settings + backtest ---------- */
 function histAll(){var w=ws;if(!w||w.readyState!==1)return;CSYMS.forEach(function(s,i){setTimeout(function(){if(w.readyState===1)try{w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:150,end:'latest',granularity:tfOf(M[s[0]]),style:'candles',req_id:i+1}))}catch(e){}},i*140)})}
 function setTF(v){cfg.tf=v;CSYMS.forEach(function(s){var m=M[s[0]];m.C=[];m.f=null;m.ready=false;m.cool=0});saveCfg();histAll();noteTxt()}
-function cfgUi(){$('tfSel').value=String(cfg.tf);$('stopSel').value=String(cfg.stop);$('tpSel').value=String(cfg.tp);$('strongChk').checked=!!cfg.strong;
+function cfgUi(){$('tfSel').value=String(cfg.tf);$('tfMain').value=cfg.tfLock?String(cfg.tf):'auto';$('stopSel').value=String(cfg.stop);$('tpSel').value=String(cfg.tp);$('strongChk').checked=!!cfg.strong;
   $('autoChk').checked=!!cfg.auto;$('tpUsd').value=String(cfg.tpUsd||0);$('ttype').value=cfg.ttype||'mult';$('modeSel').value=cfg.mode||'follow';$('rfMin').value=String(cfg.rfMin||5);$('slUsd').value=String(cfg.slUsd||0);var n=Object.keys(P).length,t=n?'Per-market settings from the backtest are active ('+n+' markets). ':'';
   if(cfg.tpUsd>0){var rk=cfg.slUsd>0?cfg.slUsd:eq()*st.risk;if(mode!=='paper'&&!(cfg.slUsd>0))rk=Math.min(rk,+$('maxStake').value||10);if(rk>0)t+='Target $'+cfg.tpUsd.toFixed(2)+' against a stop near '+money(rk)+' needs about '+Math.round(100*rk/(rk+cfg.tpUsd))+'% winning trades to break even. ';t+='The backtest ignores the dollar target.'}
   $('cfgNote').textContent=cfg.fast?tkNote():t;$('speedSel').value=cfg.fast?'fast':'normal';$('tkK').value=String(cfg.tk.k);$('tkMode').value=cfg.tk.mode;$('tkD').value=String(cfg.tk.d);$('tkStake').value=String(cfg.tk.stake);$('tkCt').value=cfg.tk.ct||'rf';$('tkSmart').value=cfg.tk.smart?'1':'0'}
-$('tfSel').addEventListener('change',function(){if(open.length){this.value=String(cfg.tf);return}setTF(+this.value)});
+function tfPick(v){if(open.length){cfgUi();return}if(v==='auto'){cfg.tfLock=0;if(!P||!Object.keys(P).length)cfg.tf=cfg.tf||300;setTF(cfg.tf)}else{cfg.tfLock=1;setTF(+v)}cfgUi();BT.tdone=0;noteTxt()}
+$('tfSel').addEventListener('change',function(){tfPick(this.value)});
+$('tfMain').addEventListener('change',function(){tfPick(this.value)});
 $('stopSel').addEventListener('change',function(){cfg.stop=+this.value;P={};saveCfg();cfgUi()});
 $('tpSel').addEventListener('change',function(){cfg.tp=+this.value;P={};saveCfg();cfgUi()});
 $('slUsd').addEventListener('change',function(){cfg.slUsd=+this.value;saveCfg();cfgUi()});
@@ -668,14 +672,14 @@ function btData(sym,candles,gran){
 function btStart(){
   if(cfg.fast)return tkBtStart();
   if(!ws||ws.readyState!==1||conn!=='ok'){$('btNote').textContent='Not connected to the Deriv feed.';return}
-  BT.data={};BT.want=CSYMS.length*TFS.length;BT.rec=null;$('btApply').disabled=true;$('btRun').disabled=true;$('btNote').textContent='Loading 5000 candles for 5m, 15m and 1h on each pair...';
-  var w=ws,j=0;CSYMS.forEach(function(s){TFS.forEach(function(tf){var d=j++*450;setTimeout(function(){if(w.readyState===1)try{w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:5000,end:'latest',granularity:tf,style:'candles',req_id:2000+Math.floor(d/450)}))}catch(e){}},d)})});
+  var TFL=cfg.tfLock?[cfg.tf]:TFS;BT.data={};BT.want=CSYMS.length*TFL.length;BT.rec=null;$('btApply').disabled=true;$('btRun').disabled=true;$('btNote').textContent=(cfg.tfLock?'Loading 5000 '+tfl(cfg.tf)+' candles on each pair...':'Loading 5000 candles for 5m, 15m and 1h on each pair...');
+  var w=ws,j=0;CSYMS.forEach(function(s){TFL.forEach(function(tf){var d=j++*450;setTimeout(function(){if(w.readyState===1)try{w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:5000,end:'latest',granularity:tf,style:'candles',req_id:2000+Math.floor(d/450)}))}catch(e){}},d)})});
   clearTimeout(BT.timer);BT.timer=setTimeout(function(){if($('btRun').disabled&&Object.keys(BT.data).length){BT.want=0;btRun()}else if($('btRun').disabled){$('btRun').disabled=false;$('btNote').textContent='No data came back. Try again.'}},j*450+25000)}
 function btRun(){
   BT.tk=0;clearTimeout(BT.timer);var cost=+$('btCost').value||0,rows=[],STOPS=[1,1.5,2,3],TPS=[0.5,1,1.5,2,3];
   CSYMS.forEach(function(s){
     var best=null,tried=0,have=0,sets={};
-    TFS.forEach(function(tf){var C=BT.data[s[0]+'|'+tf];if(!C||C.length<400)return;have++;var n=C.length,cut=Math.floor(n*.7);
+    (cfg.tfLock?[cfg.tf]:TFS).forEach(function(tf){var C=BT.data[s[0]+'|'+tf];if(!C||C.length<400)return;have++;var n=C.length,cut=Math.floor(n*.7);
       STR.forEach(function(st){var sg=[];for(var i=60;i<n-1;i++){var x=sig2(C,i,st);if(x)sg.push(x)}
         if(sg.length<20)return;sets[tf+st]=sg;
         ['follow','fade'].forEach(function(md){STOPS.forEach(function(a){TPS.forEach(function(b){var r=tstat(simR(C,sg,a,b,cost,60,cut,md));tried++;if(r.n>=20&&(!best||r.exp>best.is.exp))best={tf:tf,strat:st,stop:a,tp:b,mode:md,is:r}})})})})});
@@ -693,7 +697,7 @@ function btRender(rows,cost){
     h+='<tr><td><b>'+esc(r.name)+'</b></td>'+(r.best?'<td>'+SLAB[r.best.strat]+', '+tfl(r.best.tf)+', '+r.best.mode+', stop '+r.best.stop+' / target '+r.best.tp+'R</td><td>'+r.oos.n+'</td><td>'+pc(r.oos.win)+'</td><td class="'+(r.oos.exp>0?'g':'r')+'">'+xr(r.oos.exp)+'</td><td>'+r.oos.z.toFixed(1)+'</td>':'<td colspan="5">too few signals</td>')+
       '<td><span class="vd '+(r.keep?'k':'o')+'">'+(r.keep?'KEEP':'OFF')+'</span></td></tr>'});
   $('btT').innerHTML=h+'</tbody>';
-  $('btNote').textContent='5 strategies x 3 timeframes (5m, 15m, 1h), cost '+cost+'% of position per trade';
+  $('btNote').textContent='5 strategies x '+(cfg.tfLock?tfl(cfg.tf)+' candles':'3 timeframes (5m, 15m, 1h)')+', cost '+cost+'% of position per trade';
   $('btH').textContent=any?'KEEP needs 30+ trades on the newer 30% with a clearly positive result (z of 2.5 or more) from settings picked on the older 70%. It is a hint, not a promise. Press Apply to use these settings and switch the other markets off.':'Nothing made money on the newer 30% by a margin worth trusting, after trying hundreds of combinations per pair. On this data there is no edge to trade. Applying turns every market off, so the bot only watches.'}
 $('btRun').addEventListener('click',btStart);
 function applyBt(auto){
@@ -875,7 +879,7 @@ function brMsg(ev){
     var pc=d.proposal_open_contract,p=null;for(var i=0;i<open.length;i++)if(open[i].cid===pc.contract_id)p=open[i];
     if(!p)return;p.profit=+pc.profit||0;
     if(p.opt&&!pc.is_sold){if(cfg.tpUsd>0&&p.profit>=cfg.tpUsd)sellNow(p,'take-profit '+tpl(p));else if(cfg.slUsd>0&&p.profit<=-cfg.slUsd)sellNow(p,'stop-loss '+money(cfg.slUsd))}
-    if(pc.is_sold){var pf=+pc.profit||0;closePos(p,+pc.exit_tick||p.m.px,p.selling||(p.opt?(pf>0?'expired in the money':p.opt==='turbo'?'knocked out or expired':'expired out of the money'):p.rf?(pf>0?(p.ct==='eo'?'Even/Odd':p.ct==='dif'?'Differs':'Rise/Fall')+' won':(p.ct==='eo'?'Even/Odd':p.ct==='dif'?'Differs':'Rise/Fall')+' lost'):pf>=0?'take-profit '+tpl(p):'stop-loss hit'),pf)}}
+    if(pc.is_sold){var pf=+pc.profit||0;closePos(p,exitPx(p,pc,pf),p.selling||(p.opt?(pf>0?'expired in the money':p.opt==='turbo'?'knocked out or expired':'expired out of the money'):p.rf?(pf>0?(p.ct==='eo'?'Even/Odd':p.ct==='dif'?'Differs':'Rise/Fall')+' won':(p.ct==='eo'?'Even/Odd':p.ct==='dif'?'Differs':'Rise/Fall')+' lost'):pf>=0?'take-profit '+tpl(p):'stop-loss hit'),pf)}}
 }
 function syncModeUi(){mpill();$('brBox').hidden=mode==='paper';$('liveBox').hidden=mode!=='live';$('bstart').disabled=mode!=='paper';setBr(mode==='paper'?'':br.ok?'':'Not connected. Enter your App ID and token, then press Connect.','');noteTxt()}
 $('mode').addEventListener('change',function(){
