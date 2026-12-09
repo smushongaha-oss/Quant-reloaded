@@ -252,7 +252,7 @@ details.adv{border-top:1px dashed var(--line);padding-top:8px}details.adv>.ar{ma
   </div>
   <div class="acct">
     <div class="ar"><label for="tfMain">Timeframe</label><select id="tfMain"><option value="auto">Auto (backtest picks)</option><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option><option value="14400">4 hours</option></select></div>
-    <div class="ar"><label for="speedSel">Speed</label><select id="speedSel"><option value="normal">Normal (candles)</option><option value="fast">Fast (1s ticks)</option></select></div>
+    <div class="ar"><label for="speedSel">Speed</label><select id="speedSel"><option value="normal">Normal (candles)</option><option value="fast">Fast (1s ticks)</option><option value="trend">Trend (daily, slow)</option></select></div>
     <div class="ar"><label for="mode">Account</label><select id="mode"><option value="paper">Paper (simulated)</option><option value="demo">Deriv demo</option><option value="live">Deriv live (real money)</option></select><span class="brst" id="brSt"></span></div>
     <div class="ar" id="brBox" hidden>
       <label for="app">App ID</label><input id="app" inputmode="numeric" autocomplete="off" size="8" placeholder="1089">
@@ -292,14 +292,15 @@ var EPS=['wss://ws.derivws.com/websockets/v3?app_id=1089','wss://ws.binaryws.com
 var SYMS=[['frxEURUSD','EUR/USD'],['frxGBPUSD','GBP/USD'],['frxUSDJPY','USD/JPY'],['frxAUDUSD','AUD/USD'],['frxXAUUSD','XAU/USD'],['cryBTCUSD','BTC/USD'],['cryETHUSD','ETH/USD'],['1HZ100V','V100 1s'],['1HZ75V','V75 1s'],['1HZ10V','V10 1s']];
 var TK={'1HZ100V':1,'1HZ75V':1,'1HZ10V':1},CSYMS=SYMS.filter(function(s){return!TK[s[0]]}),TKS=SYMS.filter(function(s){return TK[s[0]]}),PAYOUT=0.9,PAYS={eo:0.95,dif:0.09};
 var BREAK_N=30,ATR_N=14,CHASE=0.35,MAX_OPEN=3,DAY_LOSS=0.03,KEYS={paper:'gbd_v1',demo:'gbd_demo',live:'gbd_live'},FALL=[10,20,30,50,100,200,300,500,750,1000],B0='https://api.derivws.com/trading/v1/options/accounts';
-var cfg={v:2,auto:true,tf:60,stop:1.2,tp:2,strong:1,bars:20,tpUsd:0,slUsd:0,rfMin:5,mode:'follow',ttype:'mult',fast:false,tk:{k:3,mode:'follow',d:1,stake:1,ct:'rf',smart:1},ea:{on:false,strat:'brk',mode:'follow',tf:900,stop:1.5,tp:1.5,risk:0.5,hold:20,dl:3,pairs:{frxEURUSD:1,frxGBPUSD:1,frxUSDJPY:1,frxAUDUSD:1,frxXAUUSD:1,cryBTCUSD:1,cryETHUSD:1}}},P={},PT={};
+var cfg={v:2,auto:true,tf:60,stop:1.2,tp:2,strong:1,bars:20,tpUsd:0,slUsd:0,rfMin:5,mode:'follow',ttype:'mult',fast:false,trend:false,tk:{k:3,mode:'follow',d:1,stake:1,ct:'rf',smart:1},ea:{on:false,strat:'brk',mode:'follow',tf:900,stop:1.5,tp:1.5,risk:0.5,hold:20,dl:3,pairs:{frxEURUSD:1,frxGBPUSD:1,frxUSDJPY:1,frxAUDUSD:1,frxXAUUSD:1,cryBTCUSD:1,cryETHUSD:1}}},P={},PT={};
 try{var _c=JSON.parse(localStorage.getItem('gbd_cfg'));if(_c&&_c.cfg&&_c.cfg.v===2){cfg=Object.assign(cfg,_c.cfg);P=_c.P||{};PT=_c.PT||{}}}catch(e){}
 if(!cfg.fx){cfg.fx=1;cfg.fast=false;cfg.tf=300;P={};PT={}}
 function saveCfg(){try{localStorage.setItem('gbd_cfg',JSON.stringify({cfg:cfg,P:P,PT:PT}))}catch(e){}}
-function par(sym){if(cfg.ea&&cfg.ea.on){var e=cfg.ea;return{stop:e.stop,tp:e.tp,on:!!e.pairs[sym],mode:e.mode,strat:e.strat}}var o=P[sym]||{};return{stop:o.stop||cfg.stop,tp:o.tp||cfg.tp,on:o.on!==false,mode:o.mode||cfg.mode,strat:o.strat||'brk'}}
-function tfOf(m){if(cfg.ea&&cfg.ea.on)return cfg.ea.tf;if(cfg.tfLock)return cfg.tf;return(P[m.sym]&&P[m.sym].tf)||cfg.tf}
+function par(sym){if(cfg.ea&&cfg.ea.on){var e=cfg.ea;return{stop:e.stop,tp:e.tp,on:!!e.pairs[sym],mode:e.mode,strat:e.strat}}
+  if(cfg.trend){var ot=P[sym]||{};return{stop:ot.stop||3,tp:10,on:ot.on!==false,mode:'follow',strat:'trend',N:ot.N||55}}var o=P[sym]||{};return{stop:o.stop||cfg.stop,tp:o.tp||cfg.tp,on:o.on!==false,mode:o.mode||cfg.mode,strat:o.strat||'brk'}}
+function tfOf(m){if(cfg.ea&&cfg.ea.on)return cfg.ea.tf;if(cfg.trend)return 86400;if(cfg.tfLock)return cfg.tf;return(P[m.sym]&&P[m.sym].tf)||cfg.tf}
 function tpl(p){return p.fixTp?'$'+(+p.fixTp).toFixed(2):p.tpR+'R'}
-function tstop(m){return cfg.bars*tfOf(m)}
+function tstop(m){return cfg.trend?1e12:cfg.bars*tfOf(m)}
 var M={},bySym={};
 SYMS.forEach(function(s){M[s[0]]={sym:s[0],name:s[1],C:[],f:null,ready:false,last:0,px:0,cool:0,err:false};});
 function money(v,sign){var a=Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});return(sign?(v<0?'-':'+'):(v<0?'-':''))+'$'+a}
@@ -365,7 +366,7 @@ function onClose(m){
   if(!m.ready||m.C.length<60)return;
   st.checked++;$('chk').textContent='checked '+st.checked;
   var C=m.C,n=C.length,c=C[n-1],a=atr(C,n-1,ATR_N);if(!a)return;
-  var pr0=par(m.sym),sg=sig2(C,n-1,pr0.strat),dir=sg?sg.dir:0,why=sg?sg.why:'',spike=(c.h-c.l)/a;
+  var pr0=par(m.sym),sg=sig2(C,n-1,pr0.strat,pr0.N),dir=sg?sg.dir:0,why=sg?sg.why:'',spike=(c.h-c.l)/a;
   if(!dir||paused||!pr0.on)return;
   if(c.t<m.cool)return;m.cool=c.t+6*tfOf(m);
   queue.push({m:m,dir:dir,why:why,spike:spike,strat:pr0.strat,atr:a,close:c.c,at:Date.now()});pump();
@@ -389,7 +390,7 @@ function pump(){
       later(function(){
         act('exe');px=q.m.px;var ran=q.tdir*(px-q.close)/q.atr;
         if(ran>CHASE){st.skip++;bd('exe','FLAT');chip('EXECUTOR · SKIPPED '+nm,'');addLog('SKIP',nm,'price ran '+ran.toFixed(2)+' ATR past the signal','no order','dim');renderStats();return done()}
-        var p={m:q.m,dir:q.tdir,entry:px,sl:px-q.tdir*sd,tp:px+q.tdir*pr.tp*sd,stopA:pr.stop,tpR:pr.tp,qty:notional/px,risk:riskAmt,notional:notional,te:tickEpoch,t0:Date.now(),why:q.why,sd:sd,name:nm,live:mode!=='paper'};
+        var p={m:q.m,dir:q.tdir,entry:px,sl:px-q.tdir*sd,tp:px+q.tdir*pr.tp*sd,stopA:pr.stop,tpR:pr.tp,qty:notional/px,risk:riskAmt,notional:notional,te:tickEpoch,t0:Date.now(),why:q.why,sd:sd,name:nm,live:mode!=='paper',trend:q.strat==='trend',ext:px};
         p.fixTp=cfg.tpUsd>0?cfg.tpUsd:0;
         if(p.fixTp&&!p.live){p.tp=px+q.tdir*(cfg.tpUsd/p.qty);p.tpR=cfg.tpUsd/riskAmt}
         if(p.live)return placeLive(p,q,side,done);
@@ -424,12 +425,12 @@ function learnCap(sym,msg){var m=/lower than\s*([\d.]+)/i.exec(String(msg));if(m
 function minFix(sym,stake){var mn=(br.minS||{})[sym];return mn&&stake<mn?mn:stake}
 function placeLive(p,q,side,done){
   if(!br.ok||!br.ws||br.ws.readyState!==1){skipLive(q,'Deriv '+mode+' account not connected');return done()}
-  var tt=cfg.auto?pickType(p.m.sym):cfg.ttype;
+  var tt=p.trend?'mult':(cfg.auto?pickType(p.m.sym):cfg.ttype);
   if(tt==='turbo')return placeOpt(p,q,side,done,'turbo');
   if(tt==='vanilla')return placeOpt(p,q,side,done,'vanilla');
   if(tt==='rf')return placeRF(p,q,side,done);
   var rg=br.mr[p.m.sym];
-  if(rg===false)return placeRF(p,q,side,done);
+  if(rg===false){if(p.trend){skipLive(q,'no multipliers on this market for trend trades');return done()}return placeRF(p,q,side,done)}
   var list=(rg&&rg.length?rg:FALL).slice().sort(function(a,b){return b-a}),ratio=p.entry/p.sd,mu=null;
   for(var i=0;i<list.length;i++)if(list[i]<=ratio){mu=list[i];break}
   if(!mu){skipLive(q,'stop too tight for the lowest multiplier x'+Math.min.apply(null,list));return done()}
@@ -445,7 +446,7 @@ function placeLive(p,q,side,done){
     if(err){var mm=String(err).match(/accepts?\s*:?\s*([\d][\d,\s.]*)/i);if(mm){var l=mm[1].split(/[,\s]+/).map(function(x){return parseInt(x,10)}).filter(function(n){return n>0});if(l.length)br.mr[p.m.sym]=l}
       learnCap(p.m.sym,err);skipLive(q,'Deriv refused: '+String(err).slice(0,90));return done()}
     p.cid=buy.contract_id;p.t0=Date.now();p.te=tickEpoch;enter(p,side);done()};
-  try{br.ws.send(JSON.stringify({buy:1,price:r2(stake*1.05+.1),req_id:id,parameters:{amount:stake,basis:'stake',contract_type:q.tdir>0?'MULTUP':'MULTDOWN',currency:br.cur,multiplier:mu,underlying_symbol:p.m.sym,limit_order:{take_profit:tp,stop_loss:sl}}}))}
+  try{br.ws.send(JSON.stringify({buy:1,price:r2(stake*1.05+.1),req_id:id,parameters:{amount:stake,basis:'stake',contract_type:q.tdir>0?'MULTUP':'MULTDOWN',currency:br.cur,multiplier:mu,underlying_symbol:p.m.sym,limit_order:(p.trend?{stop_loss:sl}:{take_profit:tp,stop_loss:sl})}}))}
   catch(e){fin=true;clearTimeout(to);skipLive(q,'could not send the order');done()}
 }
 function durSec(t){var m=/^(\d+)([smhd])$/.exec(String(t||''));return m?(+m[1])*{s:1,m:60,h:3600,d:86400}[m[2]]:0}
@@ -513,8 +514,8 @@ function riskCheck(q){
   if(m.pauseUntil&&tickEpoch<m.pauseUntil)return'paused after 3 losses in a row on this market';
   if(st.dayStart>0&&(st.dayPnl||0)/st.dayStart<=-DAY_LOSS)return'daily loss limit '+(DAY_LOSS*100)+'% reached';
   var cl=C.slice(-60).map(function(x){return x.c}),bias=ema(cl,21)>ema(cl,55)?1:-1;
-  if((q.strat||'brk').indexOf('band')<0&&(q.strat||'brk')!=='mom'&&bias!==q.dir)return'against the '+(tfOf(m)/60)+'m trend (EMA 21/55)';
-  if(q.spike>4.5)return'candle too wild '+q.spike.toFixed(1)+'× ATR';
+  if((q.strat||'brk').indexOf('band')<0&&(q.strat||'brk')!=='mom'&&(q.strat||'brk')!=='trend'&&bias!==q.dir)return'against the '+(tfOf(m)/60)+'m trend (EMA 21/55)';
+  if(q.spike>4.5&&q.strat!=='trend')return'candle too wild '+q.spike.toFixed(1)+'× ATR';
   var avg=0,k=0;for(var i=Math.max(1,n-50);i<n;i++){avg+=tr(C[i],C[i-1]);k++}avg/=k||1;
   if(q.atr<0.5*avg)return'dead market, ATR '+(q.atr/avg).toFixed(1)+'× of average';
   return null;
@@ -541,6 +542,8 @@ function onTick(m,q,ep){
   m.px=q;m.last=Date.now();tickEpoch=Math.max(tickEpoch,ep);
   if(TK[m.sym]){m.ready=true;if(cfg.fast)tickLogic(m,q,ep);return}
   for(var i=open.length-1;i>=0;i--){var p=open[i];if(p.m!==m)continue;
+    if(p.trend){if(p.ext==null)p.ext=p.entry;if(p.dir>0?q>p.ext:q<p.ext)p.ext=q;var trl=p.ext-p.dir*p.sd;if(p.dir*(trl-p.sl)>0)p.sl=trl;
+      if(p.dir*(q-trl)<=0){if(p.live){if(!p.selling)sellNow(p,'trailing stop '+p.stopA+' ATR')}else closePos(p,q,'trailing stop '+p.stopA+' ATR')}continue}
     if(p.live){if(p.opt){if(!cfg.slUsd&&p.dir*(q-p.sl)<=0)sellNow(p,'stop '+p.stopA+' ATR hit');else if(!cfg.tpUsd&&p.dir*(q-p.tp)>=0)sellNow(p,'take-profit '+p.tpR+'R')}else if(!p.rf&&ep-p.te>=tstop(m))sellNow(p,'time stop '+cfg.bars+' bars');continue}
     if(p.dir*(q-p.sl)<=0)closePos(p,p.sl,'stop '+p.stopA+' ATR hit');
     else if(p.dir*(q-p.tp)>=0)closePos(p,p.tp,'take-profit '+tpl(p));
@@ -599,7 +602,7 @@ function setTF(v){cfg.tf=v;CSYMS.forEach(function(s){var m=M[s[0]];m.C=[];m.f=nu
 function cfgUi(){$('tfSel').value=String(cfg.tf);$('tfMain').value=cfg.tfLock?String(cfg.tf):'auto';$('stopSel').value=String(cfg.stop);$('tpSel').value=String(cfg.tp);$('strongChk').checked=!!cfg.strong;
   $('autoChk').checked=!!cfg.auto;$('tpUsd').value=String(cfg.tpUsd||0);$('ttype').value=cfg.ttype||'mult';$('modeSel').value=cfg.mode||'follow';$('rfMin').value=String(cfg.rfMin||5);$('slUsd').value=String(cfg.slUsd||0);var n=Object.keys(P).length,t=n?'Per-market settings from the backtest are active ('+n+' markets). ':'';
   if(cfg.tpUsd>0){var rk=cfg.slUsd>0?cfg.slUsd:eq()*st.risk;if(mode!=='paper'&&!(cfg.slUsd>0))rk=Math.min(rk,+$('maxStake').value||10);if(rk>0)t+='Target $'+cfg.tpUsd.toFixed(2)+' against a stop near '+money(rk)+' needs about '+Math.round(100*rk/(rk+cfg.tpUsd))+'% winning trades to break even. ';t+='The backtest ignores the dollar target.'}
-  $('cfgNote').textContent=cfg.fast?tkNote():t;$('speedSel').value=cfg.fast?'fast':'normal';$('tkK').value=String(cfg.tk.k);$('tkMode').value=cfg.tk.mode;$('tkD').value=String(cfg.tk.d);$('tkStake').value=String(cfg.tk.stake);$('tkCt').value=cfg.tk.ct||'rf';$('tkSmart').value=cfg.tk.smart?'1':'0'}
+  $('cfgNote').textContent=cfg.fast?tkNote():cfg.trend?'Trend: daily candles. Enters when price closes beyond its N-day high or low, then trails a stop of a few ATR and holds for days or weeks. Keep this page open so it can trail the stop (a fixed stop stays on Deriv either way). Multipliers only.':t;$('speedSel').value=cfg.fast?'fast':cfg.trend?'trend':'normal';$('tkK').value=String(cfg.tk.k);$('tkMode').value=cfg.tk.mode;$('tkD').value=String(cfg.tk.d);$('tkStake').value=String(cfg.tk.stake);$('tkCt').value=cfg.tk.ct||'rf';$('tkSmart').value=cfg.tk.smart?'1':'0'}
 function tfPick(v){if(open.length){cfgUi();return}if(v==='auto'){cfg.tfLock=0;if(!P||!Object.keys(P).length)cfg.tf=cfg.tf||300;setTF(cfg.tf)}else{cfg.tfLock=1;setTF(+v)}cfgUi();BT.tdone=0;noteTxt()}
 $('tfSel').addEventListener('change',function(){tfPick(this.value)});
 $('tfMain').addEventListener('change',function(){tfPick(this.value)});
@@ -630,9 +633,9 @@ function sigAt(C,i){
   return{i:i,dir:dir,atr:a}
 }
 function stat(r){var n=r.length,w=0,s=0,gp=0,gl=0;r.forEach(function(x){s+=x;if(x>0){w++;gp+=x}else gl-=x});return{n:n,win:n?w/n:0,exp:n?s/n:0,pf:gl?gp/gl:(gp?99:0)}}
-var TFS=[300,900,3600],STR=['brk','brkS','pull','band','bandS'],SLAB={mom:'quick momentum (practice)',brk:'breakout',brkS:'breakout, London/NY hours',pull:'pullback to trend',band:'band extreme',bandS:'band extreme, London/NY hours'};
+var TFS=[300,900,3600],STR=['brk','brkS','pull','band','bandS'],SLAB={trend:'daily trend',mom:'quick momentum (practice)',brk:'breakout',brkS:'breakout, London/NY hours',pull:'pullback to trend',band:'band extreme',bandS:'band extreme, London/NY hours'};
 function inSess(t){var h=Math.floor(t/3600)%24;return h>=7&&h<17}
-function sig2(C,i,strat){
+function sig2(C,i,strat,N){
   if(i<60)return null;var c=C[i],a=atr(C,i,ATR_N);if(!a)return null;
   if(strat.charAt(strat.length-1)==='S'&&!inSess(c.t))return null;
   var base=strat.replace('S',''),k,rg=c.h-c.l,spike=rg/a,dir=0,why='',cl=[];
@@ -643,11 +646,14 @@ function sig2(C,i,strat){
     if(dir&&cfg.strong){var cp=rg>0?(c.c-c.l)/rg:.5;if(dir>0?cp<0.6:cp>0.4)dir=0}
     if(dir&&bias!==dir)dir=0}
   else if(base==='pull'){if(bias>0&&c.l<=e21&&c.c>e21&&c.c>c.o){dir=1;why='pullback to EMA21 in an uptrend'}else if(bias<0&&c.h>=e21&&c.c<e21&&c.c<c.o){dir=-1;why='pullback to EMA21 in a downtrend'}}
+  else if(base==='trend'){var NN=N||55,hh2=-Infinity,ll2=Infinity;if(i>=NN){for(k=i-NN;k<i;k++){if(C[k].h>hh2)hh2=C[k].h;if(C[k].l<ll2)ll2=C[k].l}
+    if(c.c>hh2){dir=1;why='closed above the '+NN+'-day high'}else if(c.c<ll2){dir=-1;why='closed below the '+NN+'-day low'}}}
   else if(base==='mom'){var h5=-Infinity,l5=Infinity;for(k=i-5;k<i;k++){if(C[k].h>h5)h5=C[k].h;if(C[k].l<l5)l5=C[k].l}
     if(c.c>h5){dir=1;why='closed above the last 5 bars'}else if(c.c<l5){dir=-1;why='closed below the last 5 bars'}}
   else{var mu=0,sd=0;for(k=i-19;k<=i;k++)mu+=C[k].c;mu/=20;for(k=i-19;k<=i;k++)sd+=(C[k].c-mu)*(C[k].c-mu);sd=Math.sqrt(sd/20);
     if(sd>0){if(c.c>mu+2*sd){dir=1;why='close above the 2σ band'}else if(c.c<mu-2*sd){dir=-1;why='close below the 2σ band'}}}
   if(!dir)return null;
+  if(base==='trend')return{i:i,dir:dir,atr:a,why:why};
   if(strat.indexOf('S')>0)why+=' (London/NY hours)';
   if(spike>4.5)return null;
   var avg=0,kk=0;for(k=Math.max(1,i-49);k<=i;k++){avg+=tr(C[k],C[k-1]);kk++}avg/=kk||1;
@@ -672,10 +678,11 @@ function btData(sym,candles,gran){
 function btStart(){
   if(cfg.fast)return tkBtStart();
   if(!ws||ws.readyState!==1||conn!=='ok'){$('btNote').textContent='Not connected to the Deriv feed.';return}
-  var TFL=cfg.tfLock?[cfg.tf]:TFS;BT.data={};BT.want=CSYMS.length*TFL.length;BT.rec=null;$('btApply').disabled=true;$('btRun').disabled=true;$('btNote').textContent=(cfg.tfLock?'Loading 5000 '+tfl(cfg.tf)+' candles on each pair...':'Loading 5000 candles for 5m, 15m and 1h on each pair...');
+  var TFL=cfg.trend?[86400]:cfg.tfLock?[cfg.tf]:TFS;BT.data={};BT.want=CSYMS.length*TFL.length;BT.rec=null;$('btApply').disabled=true;$('btRun').disabled=true;$('btNote').textContent=(cfg.tfLock?'Loading 5000 '+tfl(cfg.tf)+' candles on each pair...':'Loading 5000 candles for 5m, 15m and 1h on each pair...');
   var w=ws,j=0;CSYMS.forEach(function(s){TFL.forEach(function(tf){var d=j++*450;setTimeout(function(){if(w.readyState===1)try{w.send(JSON.stringify({ticks_history:s[0],adjust_start_time:1,count:5000,end:'latest',granularity:tf,style:'candles',req_id:2000+Math.floor(d/450)}))}catch(e){}},d)})});
   clearTimeout(BT.timer);BT.timer=setTimeout(function(){if($('btRun').disabled&&Object.keys(BT.data).length){BT.want=0;btRun()}else if($('btRun').disabled){$('btRun').disabled=false;$('btNote').textContent='No data came back. Try again.'}},j*450+25000)}
 function btRun(){
+  if(cfg.trend)return btTrend();
   BT.tk=0;clearTimeout(BT.timer);var cost=+$('btCost').value||0,rows=[],STOPS=[1,1.5,2,3],TPS=[0.5,1,1.5,2,3];
   CSYMS.forEach(function(s){
     var best=null,tried=0,have=0,sets={};
@@ -687,6 +694,29 @@ function btRun(){
     var oos=null;if(best){var C2=BT.data[s[0]+'|'+best.tf];oos=tstat(simR(C2,sets[best.tf+best.strat],best.stop,best.tp,cost,Math.floor(C2.length*.7),C2.length,best.mode))}
     rows.push({sym:s[0],name:s[1],tried:tried,best:best,oos:oos,keep:!!(oos&&oos.n>=30&&oos.z>=2.5&&oos.exp>0.1&&best.is.exp>0)})});
   BT.rec=rows;BT.tk=0;$('btRun').disabled=false;$('btApply').disabled=false;btRender(rows,cost);if(BT.auto){BT.auto=false;applyBt(true)}}
+
+function simTrend(C,sg,stop,cost,lo,hi){
+  var out=[],busy=-1,end=Math.min(C.length,hi);
+  sg.forEach(function(s){
+    if(s.i<lo||s.i>=hi||s.i<=busy)return;
+    var dr=s.dir,e=C[s.i].c,sd=stop*s.atr,ext=e,j,R0=null;
+    for(j=s.i+1;j<end;j++){
+      var tl=ext-dr*sd;
+      if(dr>0?C[j].l<=tl:C[j].h>=tl){var ex=dr>0?Math.min(C[j].o,tl):Math.max(C[j].o,tl);R0=dr*(ex-e)/sd;break}
+      if(dr>0?C[j].h>ext:C[j].l<ext)ext=dr>0?C[j].h:C[j].l}
+    if(R0===null){j=end-1;R0=dr*(C[j].c-e)/sd}
+    busy=j;out.push(R0-cost/100*e/sd)});
+  return out}
+function btTrend(){
+  BT.tk=0;clearTimeout(BT.timer);var cost=+$('btCost').value||0,rows=[],NS=[20,55,100],SS=[2,3,4];
+  CSYMS.forEach(function(s){
+    var C=BT.data[s[0]+'|86400'];if(!C||C.length<300){rows.push({sym:s[0],name:s[1],bad:1});return}
+    var n=C.length,cut=Math.floor(n*.7),best=null,tried=0,sets={};
+    NS.forEach(function(N){var sg=[];for(var i=Math.max(60,N);i<n-1;i++){var x=sig2(C,i,'trend',N);if(x)sg.push(x)}sets[N]=sg;
+      SS.forEach(function(sp){var r=tstat(simTrend(C,sg,sp,cost,60,cut));tried++;if(r.n>=8&&(!best||r.exp>best.is.exp))best={tf:86400,strat:'trend',N:N,stop:sp,tp:0,mode:'follow',is:r}})});
+    var oos=best?tstat(simTrend(C,sets[best.N],best.stop,cost,cut,n)):null;
+    rows.push({sym:s[0],name:s[1],tried:tried,best:best,oos:oos,keep:!!(oos&&oos.n>=12&&oos.z>=2.5&&oos.exp>0.1&&best.is.exp>0)})});
+  BT.rec=rows;$('btRun').disabled=false;$('btApply').disabled=false;btRender(rows,cost);if(BT.auto){BT.auto=false;applyBt(true)}}
 function pc(v){return(v*100).toFixed(0)+'%'}function xr(v){return(v>=0?'+':'')+v.toFixed(2)+'R'}
 function tfl(t){return t>=3600?(t/3600)+'h':(t/60)+'m'}
 function btRender(rows,cost){
@@ -694,16 +724,16 @@ function btRender(rows,cost){
   rows.forEach(function(r){
     if(r.bad){h+='<tr><td>'+esc(r.name)+'</td><td colspan="6">no data</td></tr>';return}
     if(r.keep)any=true;
-    h+='<tr><td><b>'+esc(r.name)+'</b></td>'+(r.best?'<td>'+SLAB[r.best.strat]+', '+tfl(r.best.tf)+', '+r.best.mode+', stop '+r.best.stop+' / target '+r.best.tp+'R</td><td>'+r.oos.n+'</td><td>'+pc(r.oos.win)+'</td><td class="'+(r.oos.exp>0?'g':'r')+'">'+xr(r.oos.exp)+'</td><td>'+r.oos.z.toFixed(1)+'</td>':'<td colspan="5">too few signals</td>')+
+    h+='<tr><td><b>'+esc(r.name)+'</b></td>'+(r.best?'<td>'+(r.best.strat==='trend'?r.best.N+'-day breakout, trailing stop '+r.best.stop+' ATR':SLAB[r.best.strat]+', '+tfl(r.best.tf)+', '+r.best.mode+', stop '+r.best.stop+' / target '+r.best.tp+'R')+'</td><td>'+r.oos.n+'</td><td>'+pc(r.oos.win)+'</td><td class="'+(r.oos.exp>0?'g':'r')+'">'+xr(r.oos.exp)+'</td><td>'+r.oos.z.toFixed(1)+'</td>':'<td colspan="5">too few signals</td>')+
       '<td><span class="vd '+(r.keep?'k':'o')+'">'+(r.keep?'KEEP':'OFF')+'</span></td></tr>'});
   $('btT').innerHTML=h+'</tbody>';
-  $('btNote').textContent='5 strategies x '+(cfg.tfLock?tfl(cfg.tf)+' candles':'3 timeframes (5m, 15m, 1h)')+', cost '+cost+'% of position per trade';
-  $('btH').textContent=any?'KEEP needs 30+ trades on the newer 30% with a clearly positive result (z of 2.5 or more) from settings picked on the older 70%. It is a hint, not a promise. Press Apply to use these settings and switch the other markets off.':'Nothing made money on the newer 30% by a margin worth trusting, after trying hundreds of combinations per pair. On this data there is no edge to trade. Applying turns every market off, so the bot only watches.'}
+  $('btNote').textContent=cfg.trend?'Daily trend: 3 breakout lengths x 3 trailing stops, cost '+cost+'% of position per trade':'5 strategies x '+(cfg.tfLock?tfl(cfg.tf)+' candles':'3 timeframes (5m, 15m, 1h)')+', cost '+cost+'% of position per trade';
+  $('btH').textContent=cfg.trend?(any?'KEEP needs 12+ trades on the newer 30% of the daily history with a clearly positive result (z of 2.5 or more) from settings picked on the older 70%. Trend trades are few, so treat it as a hint.':'No daily trend rule held up on the newer 30%. On this data there is no trend edge to trade.'):any?'KEEP needs 30+ trades on the newer 30% with a clearly positive result (z of 2.5 or more) from settings picked on the older 70%. It is a hint, not a promise. Press Apply to use these settings and switch the other markets off.':'Nothing made money on the newer 30% by a margin worth trusting, after trying hundreds of combinations per pair. On this data there is no edge to trade. Applying turns every market off, so the bot only watches.'}
 $('btRun').addEventListener('click',btStart);
 function applyBt(auto){
   if(!BT.rec||BT.tk)return;P={};var k=0,lines=[];
   BT.rec.forEach(function(r){if(r.bad)return;
-    if(r.keep){k++;P[r.sym]={stop:r.best.stop,tp:r.best.tp,mode:r.best.mode,strat:r.best.strat,tf:r.best.tf,on:true,kept:true};lines.push(r.name+': '+SLAB[r.best.strat]+', '+tfl(r.best.tf)+', '+r.best.mode)}
+    if(r.keep){k++;P[r.sym]={stop:r.best.stop,tp:r.best.tp,mode:r.best.mode,strat:r.best.strat,tf:r.best.tf,N:r.best.N,on:true,kept:true};lines.push(r.name+': '+(r.best.strat==='trend'?r.best.N+'-day trend, trail '+r.best.stop+' ATR':SLAB[r.best.strat]+', '+tfl(r.best.tf)+', '+r.best.mode))}
     else{if(!auto)P[r.sym]={on:false};lines.push(r.name+': no edge found')}});
   CSYMS.forEach(function(s){var m=M[s[0]],t=tfOf(m);if(m.tfNow!==t){m.tfNow=t;m.C=[];m.f=null;m.ready=false;m.cool=0}});histAll();
   saveCfg();cfgUi();$('btNote').textContent=(auto?'Auto-applied. ':'Applied. ')+k+' markets on.';
@@ -907,9 +937,10 @@ setInterval(function(){
 },1000);
 
 $('speedSel').addEventListener('change',function(){
-  if(open.length){this.value=cfg.fast?'fast':'normal';return}
-  cfg.fast=this.value==='fast';BT.tdone=0;TKS.forEach(function(s){M[s[0]].stk=0;M[s[0]].lp=null});saveCfg();cfgUi();chips();
-  chip(cfg.fast?'SCANNER · FAST TICK MODE':'SCANNER · WATCHING '+SYMS.length+' MARKETS','a')});
+  if(open.length){this.value=cfg.fast?'fast':cfg.trend?'trend':'normal';return}
+  cfg.fast=this.value==='fast';cfg.trend=this.value==='trend';P={};reloadTf();BT.tdone=0;TKS.forEach(function(s){M[s[0]].stk=0;M[s[0]].lp=null});saveCfg();cfgUi();chips();
+  chip(cfg.fast?'SCANNER · FAST TICK MODE':cfg.trend?'SCANNER · DAILY TREND MODE':'SCANNER · WATCHING '+SYMS.length+' MARKETS','a');
+  if(!cfg.fast&&conn==='ok'){BT.auto=true;btStart()}});
 $('tkK').addEventListener('change',function(){cfg.tk.k=+this.value;PT={};TKS.forEach(function(s){M[s[0]].sel=null});saveCfg();cfgUi()});
 $('tkMode').addEventListener('change',function(){cfg.tk.mode=this.value;PT={};saveCfg();cfgUi()});
 $('tkD').addEventListener('change',function(){cfg.tk.d=+this.value;PT={};saveCfg();cfgUi()});
