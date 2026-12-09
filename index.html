@@ -66,7 +66,7 @@ details.adv[open] summary{margin-bottom:8px}
 <header>
   <div>
     <h1>Deriv Desk Bot</h1>
-    <p class="sub">BTC and EURUSD multiplier bot. EMA trend plus pullback, ATR stop, fixed R target. Runs in this browser tab.</p>
+    <p class="sub">Volatility 10 (1s) and Volatility 75 (1s) multiplier bot. EMA trend plus pullback, ATR stop, fixed R target. Runs in this browser tab.</p>
   </div>
   <span id="pill" class="pill">Demo</span>
 </header>
@@ -123,12 +123,12 @@ details.adv[open] summary{margin-bottom:8px}
   "live_risk_pct_cap": 1.0,
   "live_stake_cap": 50,
   "instruments": {
-    "BTC": { "enabled": true },
-    "EURUSD": { "enabled": true }
+    "V10": { "enabled": true },
+    "V75": { "enabled": true }
   }
 }</textarea>
         <label for="bl">News blackouts (UTC)</label>
-        <textarea id="bl" spellcheck="false" placeholder="EURUSD 2026-12-18 13:30-14:00"></textarea>
+        <textarea id="bl" spellcheck="false" placeholder="V75 2026-12-18 13:30-14:00"></textarea>
       </details>
     </section>
   </div>
@@ -163,8 +163,8 @@ details.adv[open] summary{margin-bottom:8px}
       <li>Every order carries a server-side stop loss and take profit, so a crash never leaves a naked trade.</li>
       <li>Risk per trade is fixed in dollars: the stop loss amount equals the risk, sized from the ATR stop.</li>
       <li>Daily loss cap, loss-streak cooldown, max trades per day, max open trades, one trade per instrument.</li>
-      <li>Session filter (EURUSD 08:00 to 17:00 UTC, FX weekly hours) and a stale-data check.</li>
-      <li>News blackouts: UTC windows in the blackouts box, for example <code>EURUSD 2026-12-18 13:30-14:00</code>. There is no calendar feed, so you maintain it (FOMC, ECB, NFP, CPI).</li>
+      <li>Both indices trade 24/7, so there is no session filter. A stale-data check still skips bars when the feed is old.</li>
+      <li>News blackouts: UTC windows in the blackouts box, for example <code>V75 2026-12-18 13:30-14:00</code>. Volatility indices ignore news, so you will rarely need this.</li>
       <li>Cost gate on the real proposal commission before every buy.</li>
       <li>Edge-decay halt: if the last 30 trades average worse than -0.3R, the bot halts until you review and press Reset halt.</li>
       <li>Kill switch button sells everything and stops. Stop leaves open trades on their server-side stop and target.</li>
@@ -179,7 +179,7 @@ details.adv[open] summary{margin-bottom:8px}
   </details>
   <details><summary>Verify before trusting</summary>
     <ul>
-      <li>Multiplier values and symbols (<code>cryBTCUSD</code>, <code>frxEURUSD</code>) are read from <code>contracts_for</code> when possible, otherwise from the overrides. Check them against your account’s available contracts.</li>
+      <li>Multiplier values and symbols (<code>1HZ10V</code>, <code>1HZ75V</code>) are read from <code>contracts_for</code> when possible, otherwise from the overrides. Check them against your account’s available contracts.</li>
       <li>Field names follow Deriv’s docs but were never run against Deriv from the build sandbox. Expect small fixes during the demo dry run.</li>
       <li>Multipliers can lose the full stake. Past results say nothing about what this bot will do.</li>
     </ul>
@@ -195,8 +195,8 @@ daily_loss_pct:3,max_consec_losses:3,cooldown_min:60,max_trades_day:8,max_open_t
 atr_len:14,atr_stop_mult:1.5,rr:2,max_hold_bars:24,max_stop_share:0.5,assumed_win_rate:0.40,min_expectancy_R:0.05,
 min_target_cost_ratio:2,commission_bp_fallback:5,edge_decay_window:30,edge_decay_floor_R:-0.30,
 instruments:{
-BTC:{enabled:true,symbol:"cryBTCUSD",multipliers:[5,10,15,20,30],sessions_utc:[[0,24]],fx_hours:false,skip_weekends:false,min_stop_bp:25,extra_cost_bp:1},
-EURUSD:{enabled:true,symbol:"frxEURUSD",multipliers:[30,50,100,200,300],sessions_utc:[[8,17]],fx_hours:true,skip_weekends:true,min_stop_bp:6,extra_cost_bp:0.5}}};
+V10:{enabled:true,symbol:"1HZ10V",multipliers:[100,200,300,400,500],sessions_utc:[[0,24]],fx_hours:false,skip_weekends:false,min_stop_bp:2,extra_cost_bp:0},
+V75:{enabled:true,symbol:"1HZ75V",multipliers:[100,200,300,400,500],sessions_utc:[[0,24]],fx_hours:false,skip_weekends:false,min_stop_bp:10,extra_cost_bp:0}}};
 
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -211,7 +211,7 @@ function hourF(d){return d.getUTCHours()+d.getUTCMinutes()/60+d.getUTCSeconds()/
 function fxOpen(d){const wd=(d.getUTCDay()+6)%7,h=hourF(d);if(wd===4&&h>=22)return false;if(wd===5)return false;if(wd===6&&h<22)return false;return true;}
 const inSessions=(d,ss)=>{const h=hourF(d);return ss.some(([s,e])=>s<=h&&h<e);};
 function parseBlackouts(text){const out=[];for(let line of text.split("\n")){line=line.split("#")[0].trim();if(!line)continue;
-  const p=line.split(/\s+/);let tag=null;if(["BTC","EURUSD","ALL"].includes(p[0].toUpperCase()))tag=p.shift().toUpperCase();
+  const p=line.split(/\s+/);let tag=null;if(["V10","V75","ALL"].includes(p[0].toUpperCase()))tag=p.shift().toUpperCase();
   try{const[a,b]=p[1].split("-");const s=new Date(`${p[0]}T${a}:00Z`),e=new Date(`${p[0]}T${b}:00Z`);if(isNaN(s)||isNaN(e))throw 0;out.push([tag,s,e]);}
   catch{warn("ignored bad blackout line: "+line);}}return out;}
 const blackedOut=(bl,name,now)=>bl.some(([t,s,e])=>(t===null||t==="ALL"||t===name)&&s<=now&&now<e);
@@ -421,10 +421,12 @@ class Bot{
 /* ---------- UI wiring ---------- */
 let bot=null,running=false;
 const saved=JSON.parse(localStorage.getItem("deskbot_form")||"{}");
+if(/BTC|EURUSD/.test((saved.cfg||"")+(saved.bl||""))){delete saved.cfg;delete saved.bl;}
 for(const k of["api","app","modeSel","cfg","bl"])if(saved[k]!==undefined)$(k).value=saved[k];
 function setRunning(r){running=r;$("start").disabled=r;$("stop").disabled=!r;$("kill").disabled=!r;$("sMode").textContent=r?(bot&&bot.live?"LIVE":"demo")+(bot&&bot.o.dry?" dry":""):"idle";}
 $("start").onclick=async()=>{
   let cfg;try{cfg=deepMerge(JSON.parse(JSON.stringify(DEFAULTS)),JSON.parse($("cfg").value||"{}"));}catch{err("Overrides are not valid JSON.");return;}
+  for(const k of Object.keys(cfg.instruments))if(!cfg.instruments[k].symbol)delete cfg.instruments[k];
   cfg.api=$("api").value;cfg.risk_pct=Math.min(+cfg.risk_pct,2);
   const clean=id=>$(id).value.replace(/\s+/g,""),app=clean("app"),token=clean("tok"),acct="",live=$("modeSel").value==="live",dry=$("dry").checked;
   if(!app||!token){err("Fill in the App ID and token.");return;}
