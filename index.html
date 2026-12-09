@@ -325,7 +325,7 @@ class Bot{
   async refreshEquity(){try{const r=await this.api.call({balance:1});this.equity=+r.balance.balance;}catch(e){warn(`balance read failed, using ${this.equity.toFixed(2)}: ${e.message}`);}this.ui();}
   async discover(){
     for(const[name,ic]of Object.entries(this.cfg.instruments)){if(!ic.enabled)continue;
-      try{const r=await this.api.call({contracts_for:ic.symbol,currency:this.cfg.currency});
+      try{const r=await this.api.call({contracts_for:ic.symbol});
         for(const c of(r.contracts_for&&r.contracts_for.available)||[]){
           if(c.multiplier_range&&String(c.contract_type||"").startsWith("MULT")){this.mults[name]=c.multiplier_range.map(Number).sort((a,b)=>a-b);break;}}}
       catch(e){warn(`${name}: could not read multipliers, using config [${this.mults[name]}] (${e.message})`);}
@@ -370,7 +370,11 @@ class Bot{
     if(!ok){this.decision(name,{action:"veto",vetoes:["cost gate failed"],...inf});return;}
     if(this.o.dry){this.decision(name,{action:"dry-run, would buy",...inf});return;}
     let b;try{b=(await this.api.call({buy:p.id,price:+(p.ask_price??stake)})).buy;}
-    catch(e){if(e instanceof DerivError){this.decision(name,{action:"buy failed",error:e.message,...inf});return;}throw e;}
+    catch(e1){
+      if(!(e1 instanceof DerivError))throw e1;
+      warn("buy by proposal id failed ("+e1.message+"), retrying with full parameters");
+      try{b=(await this.api.call({buy:1,price:+(stake*1.05+0.1).toFixed(2),parameters:{amount:stake,basis:"stake",contract_type:req.contract_type,currency:c.currency,multiplier:mult,[this.api.symKey]:ic.symbol,limit_order:req.limit_order}})).buy;}
+      catch(e2){if(e2 instanceof DerivError){this.decision(name,{action:"buy failed",error:e2.message,...inf});return;}throw e2;}}
     const cid=String(b.contract_id);
     this.state.d.open[cid]={inst:name,side:sig.side,risk:riskUsd,stake,mult,stop_bp:stopBp,cost_bp:costBp,t:Date.now()/1000};
     this.state.d.trades_today++;this.state.save();this.decision(name,{action:"BUY",contract_id:cid,...inf});this.watch(cid);}
