@@ -70,7 +70,7 @@ details.adv[open] summary{margin-bottom:8px}
   </div>
   <span id="pill" class="pill">Demo</span>
 </header>
-<div id="liveBar" hidden>LIVE mode: orders use real money. Starting asks you to type the account id.</div>
+<div id="liveBar" hidden>LIVE mode: orders use real money. Starting asks you to type a confirmation.</div>
 
 <div id="stat">
   <div><b id="sMode">idle</b><span>status</span></div>
@@ -102,7 +102,6 @@ details.adv[open] summary{margin-bottom:8px}
       <h2>Connection</h2>
       <label for="app">App ID</label><input id="app" autocomplete="off">
       <label for="tok">Token (kept in memory only, never saved)</label><input id="tok" type="password" autocomplete="off">
-      <label for="acct">Account ID (new API only)</label><input id="acct" autocomplete="off">
     </section>
 
     <section class="panel">
@@ -248,12 +247,31 @@ class DerivError extends Error{constructor(e){e=(e&&typeof e==="object")?e:{mess
 class Deriv{
   constructor(cfg,o,live){this.cfg=cfg;this.o=o;this.live=live;this.rid=0;this.pending=new Map();this.poc=new Map();
     this.symKey=cfg.api==="legacy"?"symbol":"underlying_symbol";this.hv=0;this.closed=true;this.onclose=null;}
+  async pickAccount(){
+    if(this.o.acct)return this.o.acct;
+    const H={Authorization:"Bearer "+this.o.token,"Deriv-App-ID":this.o.app};
+    let r;try{r=await fetch("https://api.derivws.com/trading/v1/options/accounts",{headers:H});}
+    catch(e){throw new DerivError({code:"NETWORK",message:"Account list request failed: "+e.message});}
+    const t=await r.text();let j=null;try{j=JSON.parse(t);}catch{}
+    if(!r.ok)throw new DerivError({code:"HTTP"+r.status,message:((j&&j.errors&&j.errors[0]&&j.errors[0].message)||t.slice(0,200))+
+      (r.status===401?" Deriv does not accept this token. Use a new-API personal access token with trade scope, created for this App ID. Token length "+this.o.token.length+", App ID "+(this.o.app||"empty")+".":"")});
+    const arr=Array.isArray(j&&j.data)?j.data:(j&&j.data&&(j.data.accounts||j.data.items))||(j&&j.accounts)||[];
+    const idOf=a=>a.account_id||a.id||a.loginid||a.login_id;
+    const isDemo=a=>/demo|virtual/i.test(String(a.account_type||a.type||"")+(a.is_virtual===1||a.is_virtual===true?"demo":""))||/^VR/i.test(String(idOf(a)||""));
+    const acc=arr.find(a=>this.live?!isDemo(a):isDemo(a));
+    if(!acc)throw new DerivError({code:"NO_ACCOUNT",message:`No ${this.live?"live (real money)":"demo"} account found on this token (${arr.length} accounts returned).`});
+    info(`using ${this.live?"live":"demo"} account ${idOf(acc)}`);return idOf(acc);}
   async wsUrl(){
     if(this.cfg.api==="legacy")return`wss://ws.derivws.com/websockets/v3?app_id=${encodeURIComponent(this.o.app)}`;
-    let r;try{r=await fetch(`https://api.derivws.com/trading/v1/options/accounts/${encodeURIComponent(this.o.acct)}/otp`,
+    const acctId=await this.pickAccount();
+    let r;try{r=await fetch(`https://api.derivws.com/trading/v1/options/accounts/${encodeURIComponent(acctId)}/otp`,
       {method:"POST",headers:{Authorization:"Bearer "+this.o.token,"Deriv-App-ID":this.o.app}});}
     catch(e){throw new DerivError({code:"NETWORK",message:"OTP request failed, likely blocked by CORS in the browser. Use the legacy API option. "+e.message});}
-    const b=await r.json();if(!r.ok)throw new DerivError({code:"HTTP"+r.status,message:JSON.stringify(b).slice(0,300)});return b.data.url;}
+    const txt=await r.text();let b=null;try{b=JSON.parse(txt);}catch{}
+    if(!r.ok){const m=(b&&b.errors&&b.errors[0]&&b.errors[0].message)||txt.slice(0,200);
+      const hint=r.status===401?" Check that the token is a valid, unexpired personal access token with the trade scope, and that the App ID matches the one it was created for.":r.status===404?" Check that the token is a new-API personal access token with trade scope and that it belongs to this App ID.":"";
+      throw new DerivError({code:"HTTP"+r.status,message:m+hint});}
+    if(!b||!b.data||!b.data.url)throw new DerivError({code:"BAD_RESPONSE",message:txt.slice(0,200)});return b.data.url;}
   async connect(){
     const url=await this.wsUrl();
     if(this.cfg.api!=="legacy"){
@@ -395,7 +413,7 @@ class Bot{
         const gone=new Promise(r=>{this.api.onclose=r;});
         const loops=names.map(n=>this.loop(n));
         await Promise.race([gone,Promise.all(loops)]);
-      }catch(e){err("connection problem: "+e.message);if(/Refusing|LIVE selected|DEMO account|REAL account/.test(e.message)){this.stopped=true;}}
+      }catch(e){err("connection problem: "+e.message);if(/Refusing|LIVE selected|DEMO account|REAL account|HTTP4\d\d|NO_ACCOUNT/.test(e.message)){this.stopped=true;}}
       this.watching.clear();this.api.close();
       if(this.stopped)break;
       info(`reconnecting in ${backoff}s (open trades keep their server-side stop and target)`);await sleep(backoff*1000);backoff=Math.min(backoff*2,60);}}}
@@ -403,16 +421,16 @@ class Bot{
 /* ---------- UI wiring ---------- */
 let bot=null,running=false;
 const saved=JSON.parse(localStorage.getItem("deskbot_form")||"{}");
-for(const k of["api","app","acct","modeSel","cfg","bl"])if(saved[k]!==undefined)$(k).value=saved[k];
+for(const k of["api","app","modeSel","cfg","bl"])if(saved[k]!==undefined)$(k).value=saved[k];
 function setRunning(r){running=r;$("start").disabled=r;$("stop").disabled=!r;$("kill").disabled=!r;$("sMode").textContent=r?(bot&&bot.live?"LIVE":"demo")+(bot&&bot.o.dry?" dry":""):"idle";}
 $("start").onclick=async()=>{
   let cfg;try{cfg=deepMerge(JSON.parse(JSON.stringify(DEFAULTS)),JSON.parse($("cfg").value||"{}"));}catch{err("Overrides are not valid JSON.");return;}
   cfg.api=$("api").value;cfg.risk_pct=Math.min(+cfg.risk_pct,2);
-  const app=$("app").value.trim(),token=$("tok").value.trim(),acct=$("acct").value.trim(),live=$("modeSel").value==="live",dry=$("dry").checked;
-  if(!app||!token||(cfg.api==="new"&&!acct)){err("Fill in App ID, token and (new API) account ID.");return;}
-  if(live){const want=prompt(`LIVE MONEY. Type ${cfg.api==="new"?"the account id ("+acct+")":"LIVE"} to confirm:`);
-    if(want!==(cfg.api==="new"?acct:"LIVE")){err("Live trading not confirmed.");return;}}
-  localStorage.setItem("deskbot_form",JSON.stringify({api:cfg.api,app,acct,modeSel:$("modeSel").value,cfg:$("cfg").value,bl:$("bl").value}));
+  const clean=id=>$(id).value.replace(/\s+/g,""),app=clean("app"),token=clean("tok"),acct="",live=$("modeSel").value==="live",dry=$("dry").checked;
+  if(!app||!token){err("Fill in the App ID and token.");return;}
+  if(live){const exp=(cfg.api==="new"&&acct)?acct:"LIVE",want=prompt(`LIVE MONEY. Type ${exp} to confirm:`);
+    if(want!==exp){err("Live trading not confirmed.");return;}}
+  localStorage.setItem("deskbot_form",JSON.stringify({api:cfg.api,app,modeSel:$("modeSel").value,cfg:$("cfg").value,bl:$("bl").value}));
   const api=new Deriv(cfg,{app,token,acct},live);
   bot=new Bot(cfg,api,{live,dry,blackouts:$("bl").value});
   info(`starting ${live?"LIVE":"demo"} | ${dry?"DRY RUN":"orders enabled"} | risk ${cfg.risk_pct}%`);
