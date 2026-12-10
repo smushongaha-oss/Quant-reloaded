@@ -122,6 +122,7 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
 .pf i{position:absolute;right:0;top:3px;height:14px;background:var(--acc);opacity:.35;z-index:0}.pf span{position:relative;z-index:1}
 .lane .lc svg{height:60px}.lane{margin:3px 0}
 .lane .lr b,.lane .lr span{font-size:12px}.lane>div{min-height:66px}
+.kv input{width:130px;padding:2px 6px}
 </style>
 </head>
 <body>
@@ -145,6 +146,7 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
   <div class="ctl">
     <div><label for="tf">Time frame</label><select id="tf"><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option><option value="300" selected>5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option></select></div>
     <div><label for="eqIn">Account size (USD)</label><input id="eqIn" type="number" value="1000" min="10"></div>
+    <div><label for="riskIn">Risk per trade %</label><input id="riskIn" type="number" value="0.5" min="0.05" max="2" step="0.05"></div>
     <div><label for="app">App ID (optional)</label><input id="app" autocomplete="off" placeholder="blank = 1089"></div>
     <div><label for="tok">Demo token (optional)</label><input id="tok" type="password" autocomplete="off"></div>
     <div><label for="api">API with token</label><select id="api"><option value="new">New</option><option value="legacy">Legacy</option></select></div>
@@ -167,13 +169,14 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
   "live_risk_pct_cap": 1.0,
   "live_stake_cap": 50,
   "instruments": {
-    "V250_1S": { "enabled": false }
+    "V250_1S": { "enabled": false },
+    "EURUSD": { "cost_bp": 1.5, "min_lot": 0.01, "lot_step": 0.01 }
   }
 }</textarea></div>
     <div><label for="bl">News blackouts (UTC)</label><textarea id="bl" spellcheck="false" placeholder="V75_1S 2026-12-18 13:30-14:00"></textarea>
     <div class="tools" style="margin-top:8px"><button class="sm" id="csv">Signals CSV</button></div></div></div>
   </details>
-  <div class="note">Signal only: this page never places orders and never needs a token. Leave App ID and token empty to use Deriv's public price feed. Keep this tab open and in the foreground to receive alerts. Account size is only used to suggest a stake.</div>
+  <div class="note">Signal only: this page never places orders and never needs a token. Leave App ID and token empty to use Deriv's public price feed. Keep this tab open and in the foreground to receive alerts. Account size and risk % only decide the suggested lot size. Check contract size, minimum lot and cost per symbol in the overrides box against your own MT5 symbol specs.</div>
 </section>
 
 <section class="p c4"><div class="ph"><i>01</i><h3>Latest signal</h3><span class="sub" id="wSub">this account</span></div><div id="pW"></div></section>
@@ -186,7 +189,7 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
 <section class="p c6" style="--a:#ffb454"><div class="ph"><i>06</i><h3>Decision trace</h3><span class="tools"><button class="sm" id="clr">Clear</button></span></div><div id="log" role="log" aria-live="polite"></div></section>
 
 <section class="p c4"><div class="ph"><i>07</i><h3>Chart</h3><span class="sub">dashed: stop and target</span></div><div id="pC"></div></section>
-<section class="p c4" style="--a:#ff7a45"><div class="ph"><i>08</i><h3>Sizer</h3><span class="sub">if you take it by hand</span></div><div id="pS"></div></section>
+<section class="p c4" style="--a:#ff7a45"><div class="ph"><i>08</i><h3>Position size</h3><span class="sub">MT5 lots</span></div><div id="pS"></div></section>
 <div class="c4 stack">
 <section class="p"><div class="ph"><i>09</i><h3>Outcomes</h3><span class="sub">every evaluation</span></div><div id="pO"></div></section>
 
@@ -194,26 +197,26 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
 <footer class="p c12 foot" id="foot"></footer>
 
 <section class="p c12 guide"><h1>Guide</h1>
-  <p class="s">What this page does and what it does not.</p>
+  <p class="s">Signals for trading by hand on MT5.</p>
   <div class="gcols"><div>
   <details open><summary>How it works</summary><ul>
-    <li>Every time a candle closes on your chosen time frame, each index is checked.</li>
-    <li>A signal needs: fast EMA above a rising slow EMA (or the mirror for shorts), a pullback to the fast EMA, and a candle that closes back in the trend direction.</li>
-    <li>The signal must also pass the cost gate: expected R after fees must be at least the minimum.</li>
-    <li>When it passes, you get the entry price, stop loss (1.5 ATR), take profit (2R), and a suggested multiplier and stake. The page beeps, vibrates and can show a notification.</li>
-    <li>You place the trade yourself, if you decide to. Nothing is ever sent to Deriv except price requests.</li></ul></details>
-  <details><summary>Setting a trade by hand</summary><ul>
-    <li>Open a multiplier on the same index, same direction, with the suggested multiplier and stake.</li>
-    <li>Set stop loss to the risk amount and take profit to the reward amount shown in the Sizer.</li>
-    <li>Signals are rare and each one is only valid for the bar it fired on. Enter soon or skip it.</li></ul></details>
+    <li>When a candle closes on your time frame, each index is checked. A signal needs a pullback in a trend, then a candle closing back with the trend.</li>
+    <li>It must pass the cost gate: expected R after your cost (<code>cost_bp</code>, about your spread) must be at least the minimum.</li>
+    <li>You get entry, stop loss (1.5 ATR), take profit (2R), the lot size for your risk %, and a "skip if price beyond" level.</li>
+    <li>Prices come from Deriv's feed. Your MT5 broker's prices can differ a little, so compare them before you trade.</li></ul></details>
+  <details><summary>Placing it on MT5</summary><ul>
+    <li>Open the same symbol and direction at market with the suggested lots, or less if your minimum lot is larger.</li>
+    <li>Type your fill price into the signal card. It recalculates the SL and TP from your fill using the distances.</li>
+    <li>Set both stop loss and take profit on the position straight away.</li>
+    <li>If price is already beyond the "skip if" level, skip the signal. Each signal is only valid for the bar it fired on.</li></ul></details>
   </div><div>
-  <details open><summary>Limits</summary><ul>
-    <li>The tab must stay open and in the foreground. Closed or hidden tabs stop receiving bars.</li>
-    <li>Past signals are saved in this browser only. Download them with Signals CSV.</li>
-    <li>If the cost used is the fallback, the page could not read Deriv's real fee for that signal.</li></ul></details>
-  <details><summary>Verify before trusting</summary><ul>
-    <li>Nothing here has been backtested. Treat signals as ideas, not predictions.</li>
-    <li>Multipliers can lose the full stake. This is not financial advice.</li></ul></details>
+  <details open><summary>Check these settings</summary><ul>
+    <li><code>contract_size</code>, <code>min_lot</code> and <code>lot_step</code> per symbol. The defaults are common values, not confirmed for your broker.</li>
+    <li><code>cost_bp</code>: your real spread plus commission in basis points. A wrong value makes the cost gate meaningless.</li>
+    <li>BTC and EURUSD are included. EURUSD is only checked 08:00 to 17:00 UTC on weekdays.</li></ul></details>
+  <details><summary>Limits</summary><ul>
+    <li>The tab must stay open and in the foreground.</li>
+    <li>Nothing here is backtested. Treat signals as ideas, not predictions. This is not financial advice.</li></ul></details>
   </div></div></section>
 </div>
 </div>
@@ -224,9 +227,12 @@ const DEFAULTS={api:"new",currency:"USD",start_equity:1000,risk_pct:0.5,live_ris
 daily_loss_pct:3,max_consec_losses:3,cooldown_min:60,max_trades_day:8,max_open_total:2,timeframe_sec:300,ema_fast:20,ema_slow:50,
 atr_len:14,atr_stop_mult:1.5,rr:2,max_hold_bars:24,max_stop_share:0.5,assumed_win_rate:0.40,min_expectancy_R:0.05,
 min_target_cost_ratio:2,commission_bp_fallback:5,edge_decay_window:30,edge_decay_floor_R:-0.30,
-instruments:(()=>{const o={},mk=(sym,n,v)=>{o[n]={enabled:true,symbol:sym,multipliers:[100,200,300,400,500],sessions_utc:[[0,24]],fx_hours:false,skip_weekends:false,min_stop_bp:Math.max(2,Math.round(v*.14)),extra_cost_bp:0};};
+instruments:(()=>{const o={},mk=(sym,n,v)=>{o[n]={enabled:true,symbol:sym,contract_size:1,min_lot:0.001,lot_step:0.001,cost_bp:2,sessions_utc:[[0,24]],fx_hours:false,skip_weekends:false,min_stop_bp:Math.max(2,Math.round(v*.14))};};
 for(const v of[10,25,50,75,100,150,250])mk(`1HZ${v}V`,`V${v}_1S`,v);
-for(const v of[10,25,50,75,100])mk(`R_${v}`,`V${v}`,v);return o;})()};
+for(const v of[10,25,50,75,100])mk(`R_${v}`,`V${v}`,v);
+o.BTC={enabled:true,symbol:"cryBTCUSD",contract_size:1,min_lot:0.01,lot_step:0.01,cost_bp:5,sessions_utc:[[0,24]],fx_hours:false,skip_weekends:false,min_stop_bp:25};
+o.EURUSD={enabled:true,symbol:"frxEURUSD",contract_size:100000,min_lot:0.01,lot_step:0.01,cost_bp:1.5,sessions_utc:[[8,17]],fx_hours:true,skip_weekends:true,min_stop_bp:6};
+return o;})()};
 
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -241,7 +247,7 @@ function hourF(d){return d.getUTCHours()+d.getUTCMinutes()/60+d.getUTCSeconds()/
 function fxOpen(d){const wd=(d.getUTCDay()+6)%7,h=hourF(d);if(wd===4&&h>=22)return false;if(wd===5)return false;if(wd===6&&h<22)return false;return true;}
 const inSessions=(d,ss)=>{const h=hourF(d);return ss.some(([s,e])=>s<=h&&h<e);};
 function parseBlackouts(text){const out=[];for(let line of text.split("\n")){line=line.split("#")[0].trim();if(!line)continue;
-  const p=line.split(/\s+/);let tag=null;if(/^(ALL|V\d+(_1S)?)$/.test(p[0].toUpperCase()))tag=p.shift().toUpperCase();
+  const p=line.split(/\s+/);let tag=null;if(/^(ALL|BTC|EURUSD|V\d+(_1S)?)$/.test(p[0].toUpperCase()))tag=p.shift().toUpperCase();
   try{const[a,b]=p[1].split("-");const s=new Date(`${p[0]}T${a}:00Z`),e=new Date(`${p[0]}T${b}:00Z`);if(isNaN(s)||isNaN(e))throw 0;out.push([tag,s,e]);}
   catch{warn("ignored bad blackout line: "+line);}}return out;}
 const blackedOut=(bl,name,now)=>bl.some(([t,s,e])=>(t===null||t==="ALL"||t===name)&&s<=now&&now<e);
@@ -346,20 +352,14 @@ class Deriv{
 class Bot{
   constructor(cfg,api,o){this.cfg=cfg;this.api=api;this.o=o;this.live=o.live;this.tag=this.live?"live":"demo";
     this.state=new State("deskbot_state_"+this.tag);this.equity=+cfg.start_equity;
-    this.mults={};for(const[n,ic]of Object.entries(cfg.instruments))this.mults[n]=[...ic.multipliers];
+    
     this.blackouts=parseBlackouts(o.blackouts);this.stopped=false;this.lastSig={};
     this.trades=JSON.parse(localStorage.getItem("deskbot_trades_"+this.tag)||"[]");}
   decision(name,kw){UI.dec(name,kw);const rec={t:iso(),inst:name,...kw};info(name+" "+JSON.stringify(kw));
     try{const k="deskbot_dec_"+this.tag,a=JSON.parse(localStorage.getItem(k)||"[]");a.push(rec);localStorage.setItem(k,JSON.stringify(a.slice(-500)));}catch{}}
   ui(){UI.render();return;const d=this.state.d;$("sEq").textContent=this.equity.toFixed(2);$("sPnl").textContent=(d.day_pnl_usd>=0?"+":"")+d.day_pnl_usd.toFixed(2);$("sOpen").textContent=Object.keys(d.open).length;}
   async refreshEquity(){this.ui();}
-  async discover(){
-    for(const[name,ic]of Object.entries(this.cfg.instruments)){if(!ic.enabled)continue;
-      try{const r=await this.api.call({contracts_for:ic.symbol});
-        for(const c of(r.contracts_for&&r.contracts_for.available)||[]){
-          if(c.multiplier_range&&String(c.contract_type||"").startsWith("MULT")){this.mults[name]=c.multiplier_range.map(Number).sort((a,b)=>a-b);break;}}}
-      catch(e){warn(`${name}: could not read multipliers, using config [${this.mults[name]}] (${e.message})`);}
-      info(`${name} multipliers: ${this.mults[name]}`);}}
+  async discover(){}
   vetoes(name,ic,now){
     const d=this.state.d,c=this.cfg,v=[],chk=(ok,l)=>{if(!ok)v.push(l);};
     chk(!d.halted,"halted: "+d.halt_reason);
@@ -383,24 +383,16 @@ class Bot{
     const v=this.vetoes(name,ic,now),stopFrac=sig.stop_dist/sig.entry,stopBp=stopFrac*1e4;
     if(Date.now()/1000-(this.lastSig[name]||0)<6*tf)v.push("signalled recently, waiting 6 bars");
     if(stopBp<ic.min_stop_bp)v.push(`stop ${stopBp.toFixed(1)} bp is below the ${ic.min_stop_bp} bp noise floor`);
-    const riskPct=Math.min(c.risk_pct,this.live?c.live_risk_pct_cap:2);
-    let riskUsd=Math.round(this.equity*riskPct)/100;
-    const sized=sizeMultiplier(riskUsd,stopFrac,this.mults[name],c.max_stop_share);
-    if(!sized)v.push("no allowed multiplier keeps the stop inside the stake");
+    const riskUsd=Math.round(this.equity*Math.min(c.risk_pct,2))/100,cs=ic.contract_size||1,step=ic.lot_step||.01,minLot=ic.min_lot||step,dp=sig.entry>100?3:5;
+    let lots=Math.floor(riskUsd/(sig.stop_dist*cs)/step+1e-9)*step;
+    if(lots<minLot)v.push(`minimum lot ${minLot} would risk $${(minLot*sig.stop_dist*cs).toFixed(2)}, above your $${riskUsd} budget`);
     if(v.length){this.decision(name,{action:"veto",side:sig.side,vetoes:v});return;}
-    const mult=sized[0];let stake=sized[1];
-    if(this.live&&stake>c.live_stake_cap){stake=c.live_stake_cap;riskUsd=Math.round(stake*mult*stopFrac*100)/100;}
-    if(stake<c.min_stake){this.decision(name,{action:"veto",side:sig.side,vetoes:[`stake ${stake} below minimum, account too small for this stop`]});return;}
-    const req={proposal:1,amount:stake,basis:"stake",currency:c.currency,contract_type:sig.side==="long"?"MULTUP":"MULTDOWN",multiplier:mult,
-      limit_order:{stop_loss:riskUsd,take_profit:Math.round(riskUsd*c.rr*100)/100}};
-    let p;try{p=(await this.api.callSym(req,ic.symbol)).proposal;}
-    catch(e){if(e instanceof DerivError){p={};warn("proposal unavailable, using the fallback cost: "+e.message);}else throw e;}
-    const comm=p.commission,commBp=(comm!==undefined&&comm!==null&&comm!=="")?(+comm/(stake*mult)*1e4):c.commission_bp_fallback,costBp=commBp+ic.extra_cost_bp;
+    lots=+lots.toFixed(6);const realRisk=+(lots*sig.stop_dist*cs).toFixed(2),costBp=ic.cost_bp??2;
     const[ok,expR,ratio]=costGate(c,stopBp,costBp);
-    const inf={side:sig.side,stake,mult,risk_usd:riskUsd,tp_usd:+(riskUsd*c.rr).toFixed(2),tf:(tf/60)+"m",stop_bp:+stopBp.toFixed(1),cost_bp:+costBp.toFixed(2),exp_R:+expR.toFixed(3),target_cost:+ratio.toFixed(2)};
+    const inf={side:sig.side,lots,risk_usd:realRisk,tp_usd:+(realRisk*c.rr).toFixed(2),tf:(tf/60)+"m",stop_bp:+stopBp.toFixed(1),cost_bp:+costBp.toFixed(2),exp_R:+expR.toFixed(3),target_cost:+ratio.toFixed(2)};
     if(!ok){this.decision(name,{action:"veto",vetoes:["cost gate failed"],...inf});return;}
     this.lastSig[name]=Date.now()/1000;
-    const g=sig.side==="long"?1:-1,rec={t:iso(),inst:name,symbol:ic.symbol,tf:(tf/60)+"m",side:sig.side,entry:sig.entry,sl:+(sig.entry-g*sig.stop_dist).toFixed(5),tp:+(sig.entry+g*sig.stop_dist*c.rr).toFixed(5),sl_bp:inf.stop_bp,tp_bp:+(stopBp*c.rr).toFixed(1),mult,stake,risk_usd:riskUsd,exp_R:inf.exp_R,cost_bp:inf.cost_bp};
+    const g=sig.side==="long"?1:-1,rec={t:iso(),inst:name,symbol:ic.symbol,tf:(tf/60)+"m",side:sig.side,entry:+sig.entry.toFixed(dp),sl:+(sig.entry-g*sig.stop_dist).toFixed(dp),tp:+(sig.entry+g*sig.stop_dist*c.rr).toFixed(dp),sl_dist:+sig.stop_dist.toFixed(dp),tp_dist:+(sig.stop_dist*c.rr).toFixed(dp),sl_bp:inf.stop_bp,tp_bp:+(stopBp*c.rr).toFixed(1),lots,risk_usd:realRisk,reward_usd:inf.tp_usd,max_entry:+(sig.entry+g*.25*sig.stop_dist).toFixed(dp),exp_R:inf.exp_R,cost_bp:inf.cost_bp};
     this.decision(name,{action:"SIGNAL",entry:rec.entry,sl:rec.sl,tp:rec.tp,...inf});UI.signal(rec);}
   async loop(name,i=0){
     const tf=this.cfg.timeframe_sec;
@@ -428,19 +420,19 @@ class Bot{
 let bot=null,running=false;
 const saved=JSON.parse(localStorage.getItem("deskbot_form")||"{}");
 if(/BTC|EURUSD/.test((saved.cfg||"")+(saved.bl||""))){delete saved.cfg;delete saved.bl;}
-for(const k of["api","tf","eqIn","app","cfg","bl"])if(saved[k]!==undefined)$(k).value=saved[k];
+for(const k of["api","tf","eqIn","riskIn","app","cfg","bl"])if(saved[k]!==undefined)$(k).value=saved[k];
 function setRunning(r){running=r;$("start").disabled=r;$("stop").disabled=!r;$("sMode").textContent=r?"scanning":"idle";}
 $("start").onclick=async()=>{
   let cfg;try{cfg=deepMerge(JSON.parse(JSON.stringify(DEFAULTS)),JSON.parse($("cfg").value||"{}"));}catch{err("Overrides are not valid JSON.");return;}
   for(const k of Object.keys(cfg.instruments))if(!cfg.instruments[k].symbol)delete cfg.instruments[k];
   cfg.api=$("api").value;cfg.timeframe_sec=+$("tf").value;cfg.risk_pct=Math.min(+cfg.risk_pct,2);
-  const clean=id=>$(id).value.replace(/\s+/g,""),app=clean("app")||"1089",token=clean("tok"),acct="",live=false,dry=true;if(!token)cfg.api="legacy";cfg.start_equity=+$("eqIn").value||1000;
+  const clean=id=>$(id).value.replace(/\s+/g,""),app=clean("app")||"1089",token=clean("tok"),acct="",live=false,dry=true;if(!token)cfg.api="legacy";cfg.start_equity=+$("eqIn").value||1000;cfg.risk_pct=Math.min(+$("riskIn").value||0.5,2);
   try{UI.ctx=UI.ctx||new(window.AudioContext||window.webkitAudioContext)();UI.ctx.resume();}catch{}
   if("Notification"in window&&Notification.permission==="default"&&$("alerts").checked)Notification.requestPermission();
   
   if(live){const exp=(cfg.api==="new"&&acct)?acct:"LIVE",want=prompt(`LIVE MONEY. Type ${exp} to confirm:`);
     if(want!==exp){err("Live trading not confirmed.");return;}}
-  localStorage.setItem("deskbot_form",JSON.stringify({api:$("api").value,tf:$("tf").value,eqIn:$("eqIn").value,app,modeSel:"demo",cfg:$("cfg").value,bl:$("bl").value}));
+  localStorage.setItem("deskbot_form",JSON.stringify({api:$("api").value,tf:$("tf").value,eqIn:$("eqIn").value,riskIn:$("riskIn").value,app,modeSel:"demo",cfg:$("cfg").value,bl:$("bl").value}));
   const api=new Deriv(cfg,{app,token,acct},live);
   bot=new Bot(cfg,api,{live,dry,blackouts:$("bl").value});UI.bot=bot;UI.eq=[];UI.sz=null;UI.gate=[];UI.hist=[];UI.st={};UI.cnt={bars:0,sig:0,veto:0,skip:0};
   info(`starting ${live?"LIVE":"demo"} | ${dry?"DRY RUN":"orders enabled"} | risk ${cfg.risk_pct}%`);
@@ -459,7 +451,7 @@ names(){const i=this.cfg().instruments;return Object.keys(i).filter(n=>i[n].enab
 bar(n,c,cfg){const cl=c.map(x=>x.close),ef=ema(cl,cfg.ema_fast),es=ema(cl,cfg.ema_slow),a=atr(c,cfg.atr_len),p=cl[cl.length-1],k=60;
   this.last[n]={c:c.slice(-k),ef:ef.slice(-k),es:es.slice(-k),p,abp:a?a*cfg.atr_stop_mult/p*1e4:null,up:ef[ef.length-1]>es[es.length-1]};this.cnt.bars++;this.render();},
 dec(n,kw){const a=kw.action||"";if(/SIGNAL/.test(a))this.cnt.sig++;else if(a==="veto"||a==="buy failed")this.cnt.veto++;else this.cnt.skip++;
-  this.st[n]=a==="veto"?"veto: "+((kw.vetoes||[])[0]||""):a;if(kw.stake)this.sz={n,...kw};if(kw.exp_R!==undefined){this.gate.push({e:+kw.exp_R,ok:!(kw.vetoes||[]).includes("cost gate failed"),stop:kw.stop_bp,cost:kw.cost_bp});if(this.gate.length>30)this.gate.shift();}
+  this.st[n]=a==="veto"?"veto: "+((kw.vetoes||[])[0]||""):a;if(kw.lots!==undefined)this.sz={n,...kw};if(kw.exp_R!==undefined){this.gate.push({e:+kw.exp_R,ok:!(kw.vetoes||[]).includes("cost gate failed"),stop:kw.stop_bp,cost:kw.cost_bp});if(this.gate.length>30)this.gate.shift();}
   this.hist.push(/SIGNAL/.test(a)?"g":a==="veto"?"a":"m");if(this.hist.length>90)this.hist.shift();this.render();},
 spark(v,w,h){if(v.length<2)return"";const lo=Math.min(...v),hi=Math.max(...v),r=hi-lo||1;
   return`<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline fill="none" stroke="currentColor" stroke-width="1.5" points="${v.map((x,i)=>(i/(v.length-1)*w).toFixed(1)+","+(h-(x-lo)/r*(h-2)-1).toFixed(1)).join(" ")}"/></svg>`;},
@@ -473,11 +465,13 @@ lane(n){const L=this.last[n];if(!L)return'<p class="mut" style="margin:24px 12px
   c.forEach((x,i)=>{const h=Math.max(1.5,Math.abs(rs[i])/mx*(mid-6)),u=rs[i]>=0;s+=`<rect x="${(off+i)*bw+bw*.15}" width="${bw*.7}" y="${u?mid-h:mid}" height="${h}" fill="${u?"var(--acc)":"var(--bad)"}" opacity=".85"/>`;});
   const cl=c.map(x=>x.close),lo=Math.min(...cl),hi=Math.max(...cl),rg=hi-lo||1;
   return s+`<polyline fill="none" stroke="${L.up?"var(--acc)":"var(--warn)"}" stroke-width="2" points="${cl.map((v,i)=>((off+i+.5)*bw).toFixed(1)+","+(mid+16-(v-lo)/rg*32).toFixed(1)).join(" ")}"/><line x1="${DW}" x2="${DW}" y1="0" y2="${H}" stroke="var(--ink)" stroke-width="2"/></svg>`;},
-signal(r){this.sigs.unshift(r);this.sigs=this.sigs.slice(0,100);try{localStorage.setItem("deskbot_signals",JSON.stringify(this.sigs));}catch{}this.sel=r.inst;this.alert(r);this.render();},
+signal(r){this.fill="";this.sigs.unshift(r);this.sigs=this.sigs.slice(0,100);try{localStorage.setItem("deskbot_signals",JSON.stringify(this.sigs));}catch{}this.sel=r.inst;this.alert(r);this.render();},
 alert(r){const a=$("alerts");if(a&&!a.checked)return;
   try{const ac=this.ctx;if(ac){const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(ac.currentTime+.35);}}catch{}
   try{if(navigator.vibrate)navigator.vibrate([200,100,200]);}catch{}
-  try{if("Notification"in window&&Notification.permission==="granted")new Notification(`${r.side.toUpperCase()} ${r.inst} (${r.tf})`,{body:`Entry ${r.entry}  SL ${r.sl}  TP ${r.tp}  x${r.mult} stake $${r.stake}`});}catch{}},
+  try{if("Notification"in window&&Notification.permission==="granted")new Notification(`${r.side.toUpperCase()} ${r.inst} (${r.tf})`,{body:`Entry ${r.entry}  SL ${r.sl}  TP ${r.tp}  lots ${r.lots}`});}catch{}},
+fillCalc(g){const f=parseFloat(this.fill);if(!g||isNaN(f))return"Type the price you were filled at to get SL and TP from it.";const k=g.side==="long"?1:-1,dp=g.entry>100?3:5,late=k*(f-g.max_entry)>0;
+  return`SL ${(f-k*g.sl_dist).toFixed(dp)} | TP ${(f+k*g.tp_dist).toFixed(dp)}`+(late?" | price has moved too far from the signal, skip it":"");},
 lv(L){if(!L||!L.abp)return null;const c=this.cfg(),d=L.abp/1e4*L.p,g=L.up?1:-1;return{side:L.up?"long":"short",sl:L.p-g*d,tp:L.p+g*d*c.rr,tpbp:L.abp*c.rr};},
 laxis(){const tf=this.cfg().timeframe_sec/60,tot=60*tf;let h="";for(let i=0;i<5;i++)h+=`<span style="left:${i*15}%">-${Math.round(tot*(1-i/5))}m</span>`;
   return`<div class="lane"><div></div><div class="axl">${h}<span class="now" style="left:75%">now</span><span style="left:87%">next bar</span></div><div></div></div>`;},
@@ -505,7 +499,7 @@ render(){
   set("hWr",wr===null?"-":wr.toFixed(1)+"%");set("hTr",T.length);set("hSig",k.sig);set("hVet",k.veto);set("mkLbl",mode);set("bSub",`closed ${c.timeframe_sec/60} minute candles, one lane per index, take profit at ${c.rr}R`);
   set("tick",`<span class="lead">${mode} | ${c.timeframe_sec/60}m</span>`+names.map(n=>{const L=this.last[n];return`<span><b>${n}</b> ${L?L.p.toFixed(3):"-"} <em class="${L&&L.up?"up":"dn"}">${L?(L.up?"up":"down"):""}</em> <em class="mut">stop ${L&&L.abp?L.abp.toFixed(1):"-"} bp | TP ${L&&L.abp?(L.abp*c.rr).toFixed(1):"-"} bp</em></span>`;}).join(""));
   const g0=this.sigs[0];set("wSub",this.sigs.length+" total");
-  set("pW",g0?`<div class="mut s">${g0.t.slice(11,16)} UTC | ${g0.tf} candles</div><div class="big glow ${g0.side==="long"?"up":"dn"}">${g0.side.toUpperCase()} ${g0.inst}</div><div class="kv"><span>entry</span><b>${g0.entry}</b></div><div class="kv"><span>stop loss</span><b class="dn">${g0.sl} (${g0.sl_bp} bp)</b></div><div class="kv"><span>take profit</span><b class="up">${g0.tp} (+${g0.tp_bp} bp)</b></div><div class="kv"><span>multiplier / stake</span><b>x${g0.mult} / $${g0.stake}</b></div><div class="kv"><span>risk / reward</span><b>$${g0.risk_usd} / $${(g0.risk_usd*c.rr).toFixed(2)}</b></div><div class="kv"><span>expectancy</span><b>${g0.exp_R} R</b></div>`:'<p class="mut pad">No signal yet. A signal appears here when a setup passes every check. Keep this tab open.</p>');
+  set("pW",g0?`<div class="mut s">${g0.t.slice(11,16)} UTC | ${g0.tf} candles | ${g0.symbol}</div><div class="big glow ${g0.side==="long"?"up":"dn"}">${g0.side.toUpperCase()} ${g0.inst}</div><div class="kv"><span>entry at signal</span><b>${g0.entry}</b></div><div class="kv"><span>stop loss</span><b class="dn">${g0.sl} (${g0.sl_dist} away)</b></div><div class="kv"><span>take profit</span><b class="up">${g0.tp} (${g0.tp_dist} away)</b></div><div class="kv"><span>lots</span><b>${g0.lots}</b></div><div class="kv"><span>risk / reward</span><b>$${g0.risk_usd} / $${g0.reward_usd}</b></div><div class="kv"><span>skip if price beyond</span><b>${g0.max_entry}</b></div><div class="kv"><span>your fill</span><input id="fill" type="number" step="any" value="${this.fill||""}" placeholder="price"></div><div id="fillOut" class="mut">${this.fillCalc(g0)}</div>`:'<p class="mut pad">No signal yet. A signal appears here when a setup passes every check. Keep this tab open.</p>');
     const ex=n=>{const L=this.last[n];return`<div class="kv"><span>${n}</span><b>${L?`trend ${L.up?"up":"down"} | stop ${L.abp?L.abp.toFixed(1):"-"} bp`:"no data yet"}</b></div>`;};
   set("pM",`<pre>EMA ${c.ema_fast} vs EMA ${c.ema_slow}, 5 bar slope
 entry  pullback to EMA ${c.ema_fast}, close back
@@ -521,22 +515,20 @@ risk   ${c.risk_pct}% of equity, time stop ${c.max_hold_bars} bars</pre>${names.
    this.laxis()+names.map(n=>{const L=this.last[n],lv=this.lv(L);return`<div class="lane${n===this.sel?" sel":""}" data-n="${n}"><div><span class="dot" style="background:var(--${L&&!L.up?"warn":"acc"})"></span><b style="display:inline">${n}</b><br><span>${c.instruments[n].symbol}</span><br><span class="${L&&L.up?"up":"dn"}">${L?(L.up?"trend up":"trend down"):"waiting"}</span></div><div class="lc">${this.lane(n)}${n===this.sel?`<span class="mas">${this.pix(34)}</span>`:""}</div><div class="lr">${this.pix(20)}<b>${L?L.p.toFixed(3):"-"}</b><span class="dn">${lv?lv.side+" SL "+lv.sl.toFixed(3):"-"}</span><span class="up">${lv?"TP "+lv.tp.toFixed(3)+" (+"+lv.tpbp.toFixed(1)+" bp)":"-"}</span><span>${this.st[n]||"waiting"}</span></div></div>`;}).join("")+
    `<p class="mut" style="margin:8px 0 0">Click a lane to chart it. A signal needs a pullback in a trend and must pass the cost gate.</p>`);
   set("tSub",this.sigs.length+" signals");
-  set("pP",`<div class="tr h"><span>#</span><span>time</span><span>index</span><span>side</span><span>entry</span><span>SL</span><span>TP</span><span>size</span></div>`+this.sigs.slice(0,10).map((g,i)=>`<div class="tr"><span>${i+1}</span><span>${g.t.slice(11,16)}</span><b>${g.inst}</b><span class="${g.side==="long"?"up":"dn"}">${g.side}</span><span>${g.entry}</span><span class="dn">${g.sl}</span><span class="up">${g.tp}</span><span>x${g.mult}</span></div>`).join("")+(this.sigs.length?"":'<p class="mut pad">No signals yet.</p>'));
+  set("pP",`<div class="tr h"><span>#</span><span>time</span><span>index</span><span>side</span><span>entry</span><span>SL</span><span>TP</span><span>lots</span></div>`+this.sigs.slice(0,10).map((g,i)=>`<div class="tr"><span>${i+1}</span><span>${g.t.slice(11,16)}</span><b>${g.inst}</b><span class="${g.side==="long"?"up":"dn"}">${g.side}</span><span>${g.entry}</span><span class="dn">${g.sl}</span><span class="up">${g.tp}</span><span>${g.lots}</span></div>`).join("")+(this.sigs.length?"":'<p class="mut pad">No signals yet.</p>'));
   set("pC",`<div class="tabs">${names.map(n=>`<button data-n="${n}" class="sm ${n===this.sel?"on":""}">${n}</button>`).join("")}</div>`+this.chart(this.sel)+`<p class="mut" style="margin:6px 0 0"><span style="color:var(--warn)">EMA ${c.ema_fast}</span> <span style="color:var(--blue)">EMA ${c.ema_slow}</span></p>`);
   const z=this.sz;
-  if(z){const sf=z.stop_bp/1e4,ml=b?b.mults[z.n]:c.instruments[z.n].multipliers;
-    set("pS",`<div class="mut">Multiplier ladder. Red is refused: the stop would use over ${c.max_stop_share*100}% of the stake.</div><div class="lad">${ml.map(m=>`<i class="${m===z.mult?"pick":m*sf<=c.max_stop_share?"ok":"no"}">${m}</i>`).join("")}</div>
-     <pre>stake = risk / (mult x stop)
-${z.n} ${z.side}: $${z.risk_usd} / (${z.mult} x ${z.stop_bp} bp) = $${z.stake}
-exit: stop $${z.risk_usd}, target $${(z.risk_usd*c.rr).toFixed(2)}, time stop ${c.max_hold_bars} bars</pre>
-     <div class="kv"><span>time frame</span><b>${z.tf||c.timeframe_sec/60+"m"}</b></div><div class="kv"><span>take profit</span><b>$${(z.risk_usd*c.rr).toFixed(2)}</b></div><div class="kv"><span>cost</span><b>${z.cost_bp} bp</b></div><div class="kv"><span>expectancy</span><b>${z.exp_R} R</b></div><div class="kv"><span>target / cost</span><b>${z.target_cost}</b></div>`);}
-  else set("pS",'<p class="mut">Shows the multiplier ladder, stake and cost check of the latest evaluated trade.</p>');
+  if(z)set("pS",`<pre>lots = risk / (stop distance x contract size)
+${z.n} ${z.side}: risk $${z.risk_usd} = ${z.lots} lots
+exit: stop $${z.risk_usd}, target $${z.tp_usd}</pre><div class="kv"><span>time frame</span><b>${z.tf}</b></div><div class="kv"><span>cost (spread etc)</span><b>${z.cost_bp} bp</b></div><div class="kv"><span>expectancy</span><b>${z.exp_R} R</b></div><div class="kv"><span>target / cost</span><b>${z.target_cost}</b></div>`);
+  else set("pS",'<p class="mut">Shows the lot size and cost check of the latest evaluated setup.</p>');
   set("pO",`<div class="o3"><div><span>signals</span><b class="up">${k.sig}</b></div><div><span>vetoed</span><b style="color:var(--warn)">${k.veto}</b></div><div><span>skipped</span><b class="mut">${k.skip}</b></div></div><div class="tk">${this.hist.map(h=>`<i class="${h}"></i>`).join("")}</div>`);
   const E=this.eq;
   if(E.length>1){const v=E.map(x=>x[1]),up=v[v.length-1]>=v[0];set("eSub",`$${v[0].toFixed(2)} &rarr; $${v[v.length-1].toFixed(2)}`);
     set("pE",`<div class="${up?"up":"dn"} eqc">${this.spark(v,800,90)}</div><div class="ax"><span>low $${Math.min(...v).toFixed(2)}</span><span>high $${Math.max(...v).toFixed(2)}</span></div>`);}
   else set("pE",'<p class="mut">The equity line starts once the bot is connected.</p>');
   set("foot",`<span>Deriv Desk Bot | signals only, no orders</span><span>${c.timeframe_sec/60} min bars | EMA ${c.ema_fast}/${c.ema_slow} | stop ${c.atr_stop_mult} ATR | target ${c.rr}R | gate E[R] &ge; ${c.min_expectancy_R}</span>`);}};
+document.addEventListener("input",e=>{if(e.target.id==="fill"){UI.fill=e.target.value;const o=$("fillOut");if(o)o.textContent=UI.fillCalc(UI.sigs[0]);}});
 document.addEventListener("click",e=>{const t=e.target.closest("[data-n]");if(t){UI.sel=t.dataset.n;UI.render();}});
 (function(){const P=["00100000100","00010001000","00111111100","01101110110","11111111111","10111111101","10100000101","00011011000"];
   $("mark").innerHTML=`<svg viewBox="0 0 11 8" width="44" height="32" shape-rendering="crispEdges">${P.map((r,y)=>[...r].map((c,x)=>c==="1"?`<rect x="${x}" y="${y}" width="1" height="1"/>`:"").join("")).join("")}</svg>`;
