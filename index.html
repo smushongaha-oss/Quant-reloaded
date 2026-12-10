@@ -120,6 +120,7 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
 .cp{display:flex;flex-direction:column;justify-content:space-between;height:230px}
 .pf{position:relative;height:20px;font-size:10px;color:var(--mute);line-height:20px;text-align:right}
 .pf i{position:absolute;right:0;top:3px;height:14px;background:var(--acc);opacity:.35;z-index:0}.pf span{position:relative;z-index:1}
+.lane .lc svg{height:60px}.lane{margin:3px 0}
 </style>
 </head>
 <body>
@@ -169,11 +170,10 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
   "live_risk_pct_cap": 1.0,
   "live_stake_cap": 50,
   "instruments": {
-    "V10": { "enabled": true },
-    "V75": { "enabled": true }
+    "V250_1S": { "enabled": false }
   }
 }</textarea></div>
-    <div><label for="bl">News blackouts (UTC)</label><textarea id="bl" spellcheck="false" placeholder="V75 2026-12-18 13:30-14:00"></textarea>
+    <div><label for="bl">News blackouts (UTC)</label><textarea id="bl" spellcheck="false" placeholder="V75_1S 2026-12-18 13:30-14:00"></textarea>
     <div class="tools" style="margin-top:8px"><button class="sm" id="csv">Trades CSV</button><button class="sm" id="rh">Reset halt</button></div></div></div>
   </details>
   <div class="note">Stop leaves open trades on their server-side stop and target. Kill sells everything, then stops. Keep this tab open and in the foreground. Multipliers can lose the full stake.</div>
@@ -213,8 +213,8 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
       <li>Every order carries a server-side stop loss and take profit, so a crash never leaves a naked trade.</li>
       <li>Risk per trade is fixed in dollars: the stop loss amount equals the risk, sized from the ATR stop.</li>
       <li>Daily loss cap, loss-streak cooldown, max trades per day, max open trades, one trade per instrument.</li>
-      <li>Both indices trade 24/7, so there is no session filter. A stale-data check still skips bars when the feed is old.</li>
-      <li>News blackouts: UTC windows in the blackouts box, for example <code>V75 2026-12-18 13:30-14:00</code>. Volatility indices ignore news, so you will rarely need this.</li>
+      <li>All the indices trade 24/7, so there is no session filter. A stale-data check still skips bars when the feed is old.</li>
+      <li>News blackouts: UTC windows in the blackouts box, for example <code>V75_1S 2026-12-18 13:30-14:00</code>. Volatility indices ignore news, so you will rarely need this.</li>
       <li>Cost gate on the real proposal commission before every buy.</li>
       <li>Edge-decay halt: if the last 30 trades average worse than -0.3R, the bot halts until you review and press Reset halt.</li>
       <li>Kill switch button sells everything and stops. Stop leaves open trades on their server-side stop and target.</li>
@@ -229,7 +229,7 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
   </details>
   <details><summary>Verify before trusting</summary>
     <ul>
-      <li>Multiplier values and symbols (<code>1HZ10V</code>, <code>1HZ75V</code>) are read from <code>contracts_for</code> when possible, otherwise from the overrides. Check them against your account’s available contracts.</li>
+      <li>Multiplier values and symbols (<code>1HZ10V</code> to <code>1HZ250V</code> for the 1 second indices, <code>R_10</code> to <code>R_100</code> for the 2 second ones) are read from <code>contracts_for</code> when possible, otherwise from the overrides. Check them against your account’s available contracts.</li>
       <li>Field names follow Deriv’s docs but were never run against Deriv from the build sandbox. Expect small fixes during the demo dry run.</li>
       <li>Multipliers can lose the full stake. Past results say nothing about what this bot will do.</li>
     </ul>
@@ -245,9 +245,9 @@ const DEFAULTS={api:"new",currency:"USD",start_equity:1000,risk_pct:0.5,live_ris
 daily_loss_pct:3,max_consec_losses:3,cooldown_min:60,max_trades_day:8,max_open_total:2,timeframe_sec:300,ema_fast:20,ema_slow:50,
 atr_len:14,atr_stop_mult:1.5,rr:2,max_hold_bars:24,max_stop_share:0.5,assumed_win_rate:0.40,min_expectancy_R:0.05,
 min_target_cost_ratio:2,commission_bp_fallback:5,edge_decay_window:30,edge_decay_floor_R:-0.30,
-instruments:{
-V10:{enabled:true,symbol:"1HZ10V",multipliers:[100,200,300,400,500],sessions_utc:[[0,24]],fx_hours:false,skip_weekends:false,min_stop_bp:2,extra_cost_bp:0},
-V75:{enabled:true,symbol:"1HZ75V",multipliers:[100,200,300,400,500],sessions_utc:[[0,24]],fx_hours:false,skip_weekends:false,min_stop_bp:10,extra_cost_bp:0}}};
+instruments:(()=>{const o={},mk=(sym,n,v)=>{o[n]={enabled:true,symbol:sym,multipliers:[100,200,300,400,500],sessions_utc:[[0,24]],fx_hours:false,skip_weekends:false,min_stop_bp:Math.max(2,Math.round(v*.14)),extra_cost_bp:0};};
+for(const v of[10,25,50,75,100,150,250])mk(`1HZ${v}V`,`V${v}_1S`,v);
+for(const v of[10,25,50,75,100])mk(`R_${v}`,`V${v}`,v);return o;})()};
 
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -262,7 +262,7 @@ function hourF(d){return d.getUTCHours()+d.getUTCMinutes()/60+d.getUTCSeconds()/
 function fxOpen(d){const wd=(d.getUTCDay()+6)%7,h=hourF(d);if(wd===4&&h>=22)return false;if(wd===5)return false;if(wd===6&&h<22)return false;return true;}
 const inSessions=(d,ss)=>{const h=hourF(d);return ss.some(([s,e])=>s<=h&&h<e);};
 function parseBlackouts(text){const out=[];for(let line of text.split("\n")){line=line.split("#")[0].trim();if(!line)continue;
-  const p=line.split(/\s+/);let tag=null;if(["V10","V75","ALL"].includes(p[0].toUpperCase()))tag=p.shift().toUpperCase();
+  const p=line.split(/\s+/);let tag=null;if(/^(ALL|V\d+(_1S)?)$/.test(p[0].toUpperCase()))tag=p.shift().toUpperCase();
   try{const[a,b]=p[1].split("-");const s=new Date(`${p[0]}T${a}:00Z`),e=new Date(`${p[0]}T${b}:00Z`);if(isNaN(s)||isNaN(e))throw 0;out.push([tag,s,e]);}
   catch{warn("ignored bad blackout line: "+line);}}return out;}
 const blackedOut=(bl,name,now)=>bl.some(([t,s,e])=>(t===null||t==="ALL"||t===name)&&s<=now&&now<e);
@@ -451,10 +451,10 @@ class Bot{
     log(`closed ${pos.inst} ${pos.side} ${r>=0?"+":""}${r.toFixed(2)}R (${profit>=0?"+":""}${profit.toFixed(2)} USD) | day ${d.day_pnl_usd.toFixed(2)}`,"t");this.ui();}
   async closeAll(){for(const cid of Object.keys(this.state.d.open)){
     try{await this.api.call({sell:+cid,price:0});info("kill switch: sold "+cid);}catch(e){warn(`could not sell ${cid}: ${e.message}`);}}}
-  async loop(name){
+  async loop(name,i=0){
     const tf=this.cfg.timeframe_sec;
     while(!this.stopped){
-      const wait=(tf-(Date.now()/1000%tf)+3)*1000;
+      const wait=(tf-(Date.now()/1000%tf)+3)*1000+i*400;
       const end=Date.now()+wait;while(!this.stopped&&Date.now()<end)await sleep(Math.min(1000,end-Date.now()));
       if(this.stopped||this.api.closed)return;
       try{await this.onBar(name);}catch(e){warn(`${name}: ${e.message}`);}}}
@@ -466,7 +466,7 @@ class Bot{
         await this.refreshEquity();this.state.rollDay(new Date(),this.equity);await this.discover();
         for(const cid of Object.keys(this.state.d.open))this.watch(cid);
         const gone=new Promise(r=>{this.api.onclose=r;});
-        const loops=names.map(n=>this.loop(n));
+        const loops=names.map((n,i)=>this.loop(n,i));
         await Promise.race([gone,Promise.all(loops)]);
       }catch(e){err("connection problem: "+e.message);if(/Refusing|LIVE selected|DEMO account|REAL account|HTTP4\d\d|NO_ACCOUNT/.test(e.message)){this.stopped=true;}}
       this.watching.clear();this.api.close();
