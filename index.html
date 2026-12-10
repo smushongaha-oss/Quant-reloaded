@@ -144,7 +144,7 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
 <div class="dash">
 <section class="p c12"><div class="ph"><i>00</i><h3>Controls</h3><span class="sub">start with demo and dry run</span></div>
   <div class="ctl">
-    <div><label for="tf">Time frame</label><select id="tf"><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option><option value="300" selected>5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option></select></div>
+    <div><label for="tf">Time frame</label><select id="tf"><option value="60">1 min</option><option value="120">2 min</option><option value="180">3 min</option><option value="300">5 min</option><option value="600">10 min</option><option value="900" selected>15 min</option><option value="1800">30 min</option><option value="3600">1 hour</option></select></div>
     <div><label for="eqIn">Account size (USD)</label><input id="eqIn" type="number" value="1000" min="10"></div>
     <div><label for="riskIn">Risk per trade %</label><input id="riskIn" type="number" value="0.5" min="0.05" max="2" step="0.05"></div>
     <div><label for="app">App ID (optional)</label><input id="app" autocomplete="off" placeholder="blank = 1089"></div>
@@ -164,16 +164,16 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
   "cooldown_min": 60,
   "max_trades_day": 8,
   "max_open_total": 2,
-  "timeframe_sec": 300,
+  "timeframe_sec": 900,
   "rr": 2.0,
   "live_risk_pct_cap": 1.0,
   "live_stake_cap": 50,
   "instruments": {
-    "V250_1S": { "enabled": false },
-    "EURUSD": { "cost_bp": 1.5, "min_lot": 0.01, "lot_step": 0.01 }
+    "BTC": { "cost_bp": 5 },
+    "USDJPY": { "cost_bp": 1.5, "min_lot": 0.01, "lot_step": 0.01 }
   }
 }</textarea></div>
-    <div><label for="bl">News blackouts (UTC)</label><textarea id="bl" spellcheck="false" placeholder="V75_1S 2026-12-18 13:30-14:00"></textarea>
+    <div><label for="bl">News blackouts (UTC)</label><textarea id="bl" spellcheck="false" placeholder="EURUSD 2026-12-18 13:30-14:00"></textarea>
     <div class="tools" style="margin-top:8px"><button class="sm" id="csv">Signals CSV</button></div></div></div>
   </details>
   <div class="note">Signal only: this page never places orders and never needs a token. Leave App ID and token empty to use Deriv's public price feed. Keep this tab open and in the foreground to receive alerts. Account size and risk % only decide the suggested lot size. Check contract size, minimum lot and cost per symbol in the overrides box against your own MT5 symbol specs.</div>
@@ -213,7 +213,7 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
   <details open><summary>Check these settings</summary><ul>
     <li><code>contract_size</code>, <code>min_lot</code> and <code>lot_step</code> per symbol. The defaults are common values, not confirmed for your broker.</li>
     <li><code>cost_bp</code>: your real spread plus commission in basis points. A wrong value makes the cost gate meaningless.</li>
-    <li>BTC and EURUSD are included. EURUSD is only checked 08:00 to 17:00 UTC on weekdays.</li></ul></details>
+    <li>Instruments: BTC, EURUSD, GBPUSD, USDJPY and the Volatility indices (1 second: <code>V10_1S</code> to <code>V250_1S</code>, 2 second: <code>V10</code> to <code>V100</code>), which run 24/7. The forex pairs are only checked on weekdays, 08:00 to 17:00 UTC (USDJPY from 00:00). USDJPY lot value is converted from yen to dollars using its price.</li><li>15 minutes is the default time frame: on 5 minutes the forex stops are tiny and most signals are filtered out as too small or too costly.</li></ul></details>
   <details><summary>Limits</summary><ul>
     <li>The tab must stay open and in the foreground.</li>
     <li>Nothing here is backtested. Treat signals as ideas, not predictions. This is not financial advice.</li></ul></details>
@@ -224,14 +224,15 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
 <script>
 "use strict";
 const DEFAULTS={api:"new",currency:"USD",start_equity:1000,risk_pct:0.5,live_risk_pct_cap:1.0,live_stake_cap:50,min_stake:1,
-daily_loss_pct:3,max_consec_losses:3,cooldown_min:60,max_trades_day:8,max_open_total:2,timeframe_sec:300,ema_fast:20,ema_slow:50,
+daily_loss_pct:3,max_consec_losses:3,cooldown_min:60,max_trades_day:8,max_open_total:2,timeframe_sec:900,ema_fast:20,ema_slow:50,
 atr_len:14,atr_stop_mult:1.5,rr:2,max_hold_bars:24,max_stop_share:0.5,assumed_win_rate:0.40,min_expectancy_R:0.05,
 min_target_cost_ratio:2,commission_bp_fallback:5,edge_decay_window:30,edge_decay_floor_R:-0.30,
-instruments:(()=>{const o={},mk=(sym,n,v)=>{o[n]={enabled:true,symbol:sym,contract_size:1,min_lot:0.001,lot_step:0.001,cost_bp:2,sessions_utc:[[0,24]],fx_hours:false,skip_weekends:false,min_stop_bp:Math.max(2,Math.round(v*.14))};};
-for(const v of[10,25,50,75,100,150,250])mk(`1HZ${v}V`,`V${v}_1S`,v);
-for(const v of[10,25,50,75,100])mk(`R_${v}`,`V${v}`,v);
+instruments:(()=>{const o={},fx=(sym,n,cost,minStop,from)=>{o[n]={enabled:true,symbol:sym,contract_size:100000,min_lot:0.01,lot_step:0.01,cost_bp:cost,sessions_utc:[[from,17]],fx_hours:true,skip_weekends:true,min_stop_bp:minStop};},
+vol=(sym,n,v)=>{o[n]={enabled:true,symbol:sym,contract_size:1,min_lot:0.001,lot_step:0.001,cost_bp:2,sessions_utc:[[0,24]],fx_hours:false,skip_weekends:false,min_stop_bp:Math.max(2,Math.round(v*.14))};};
 o.BTC={enabled:true,symbol:"cryBTCUSD",contract_size:1,min_lot:0.01,lot_step:0.01,cost_bp:5,sessions_utc:[[0,24]],fx_hours:false,skip_weekends:false,min_stop_bp:25};
-o.EURUSD={enabled:true,symbol:"frxEURUSD",contract_size:100000,min_lot:0.01,lot_step:0.01,cost_bp:1.5,sessions_utc:[[8,17]],fx_hours:true,skip_weekends:true,min_stop_bp:6};
+fx("frxEURUSD","EURUSD",1.5,6,8);fx("frxGBPUSD","GBPUSD",2,7,8);fx("frxUSDJPY","USDJPY",1.5,6,0);o.USDJPY.usd_base=true;
+for(const v of[10,25,50,75,100,150,250])vol(`1HZ${v}V`,`V${v}_1S`,v);
+for(const v of[10,25,50,75,100])vol(`R_${v}`,`V${v}`,v);
 return o;})()};
 
 const $=id=>document.getElementById(id);
@@ -247,7 +248,7 @@ function hourF(d){return d.getUTCHours()+d.getUTCMinutes()/60+d.getUTCSeconds()/
 function fxOpen(d){const wd=(d.getUTCDay()+6)%7,h=hourF(d);if(wd===4&&h>=22)return false;if(wd===5)return false;if(wd===6&&h<22)return false;return true;}
 const inSessions=(d,ss)=>{const h=hourF(d);return ss.some(([s,e])=>s<=h&&h<e);};
 function parseBlackouts(text){const out=[];for(let line of text.split("\n")){line=line.split("#")[0].trim();if(!line)continue;
-  const p=line.split(/\s+/);let tag=null;if(/^(ALL|BTC|EURUSD|V\d+(_1S)?)$/.test(p[0].toUpperCase()))tag=p.shift().toUpperCase();
+  const p=line.split(/\s+/);let tag=null;if(/^(ALL|BTC|EURUSD|GBPUSD|USDJPY|V\d+(_1S)?)$/.test(p[0].toUpperCase()))tag=p.shift().toUpperCase();
   try{const[a,b]=p[1].split("-");const s=new Date(`${p[0]}T${a}:00Z`),e=new Date(`${p[0]}T${b}:00Z`);if(isNaN(s)||isNaN(e))throw 0;out.push([tag,s,e]);}
   catch{warn("ignored bad blackout line: "+line);}}return out;}
 const blackedOut=(bl,name,now)=>bl.some(([t,s,e])=>(t===null||t==="ALL"||t===name)&&s<=now&&now<e);
@@ -383,7 +384,7 @@ class Bot{
     const v=this.vetoes(name,ic,now),stopFrac=sig.stop_dist/sig.entry,stopBp=stopFrac*1e4;
     if(Date.now()/1000-(this.lastSig[name]||0)<6*tf)v.push("signalled recently, waiting 6 bars");
     if(stopBp<ic.min_stop_bp)v.push(`stop ${stopBp.toFixed(1)} bp is below the ${ic.min_stop_bp} bp noise floor`);
-    const riskUsd=Math.round(this.equity*Math.min(c.risk_pct,2))/100,cs=ic.contract_size||1,step=ic.lot_step||.01,minLot=ic.min_lot||step,dp=sig.entry>100?3:5;
+    const riskUsd=Math.round(this.equity*Math.min(c.risk_pct,2))/100,cs=(ic.contract_size||1)/(ic.usd_base?sig.entry:1),step=ic.lot_step||.01,minLot=ic.min_lot||step,dp=sig.entry>100?3:5;
     let lots=Math.floor(riskUsd/(sig.stop_dist*cs)/step+1e-9)*step;
     if(lots<minLot)v.push(`minimum lot ${minLot} would risk $${(minLot*sig.stop_dist*cs).toFixed(2)}, above your $${riskUsd} budget`);
     if(v.length){this.decision(name,{action:"veto",side:sig.side,vetoes:v});return;}
@@ -419,7 +420,7 @@ class Bot{
 /* ---------- UI wiring ---------- */
 let bot=null,running=false;
 const saved=JSON.parse(localStorage.getItem("deskbot_form")||"{}");
-if(/BTC|EURUSD/.test((saved.cfg||"")+(saved.bl||""))){delete saved.cfg;delete saved.bl;}
+if(/"enabled":\s*false/.test(saved.cfg||"")){delete saved.cfg;delete saved.bl;}
 for(const k of["api","tf","eqIn","riskIn","app","cfg","bl"])if(saved[k]!==undefined)$(k).value=saved[k];
 function setRunning(r){running=r;$("start").disabled=r;$("stop").disabled=!r;$("sMode").textContent=r?"scanning":"idle";}
 $("start").onclick=async()=>{
