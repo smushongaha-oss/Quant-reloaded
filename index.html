@@ -151,6 +151,10 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
     <div><label for="tok">Demo token (optional)</label><input id="tok" type="password" autocomplete="off"></div>
     <div><label for="api">API with token</label><select id="api"><option value="new">New</option><option value="legacy">Legacy</option></select></div>
     <div><label class="chk"><input type="checkbox" id="alerts" checked> Sound and alerts</label></div>
+    <div><label for="tgTok">Telegram bot token</label><input id="tgTok" type="password" autocomplete="off"></div>
+    <div><label for="tgChat">Telegram chat ID</label><input id="tgChat" autocomplete="off" inputmode="numeric"></div>
+    <div><label class="chk"><input type="checkbox" id="tgOn" checked> Send signals to Telegram</label><label class="chk"><input type="checkbox" id="tgRem"> Remember token on this device</label></div>
+    <div class="acts"><button type="button" id="tgFind">Find chat ID</button><button type="button" id="tgTest">Send test</button><button type="button" id="tgImp">Import from other page</button></div>
     <div class="acts"><button class="go" id="start">Start</button><button id="stop" disabled>Stop</button></div>
   </div><input type="hidden" id="modeSel" value="demo">
   <details class="adv"><summary>Overrides, news blackouts and tools</summary>
@@ -176,7 +180,7 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
     <div><label for="bl">News blackouts (UTC)</label><textarea id="bl" spellcheck="false" placeholder="EURUSD 2026-12-18 13:30-14:00"></textarea>
     <div class="tools" style="margin-top:8px"><button class="sm" id="csv">Signals CSV</button></div></div></div>
   </details>
-  <div class="note">Signal only: this page never places orders and never needs a token. Leave App ID and token empty to use Deriv's public price feed. Keep this tab open and in the foreground to receive alerts. Account size and risk % only decide the suggested lot size. Check contract size, minimum lot and cost per symbol in the overrides box against your own MT5 symbol specs.</div>
+  <div class="note">Signal only: this page never places orders and never needs a token. Leave App ID and token empty to use Deriv's public price feed. Telegram is optional. Keep this tab open and in the foreground to receive alerts. Account size and risk % only decide the suggested lot size. Check contract size, minimum lot and cost per symbol in the overrides box against your own MT5 symbol specs.</div>
 </section>
 
 <section class="p c4"><div class="ph"><i>01</i><h3>Latest signal</h3><span class="sub" id="wSub">this account</span></div><div id="pW"></div></section>
@@ -214,6 +218,11 @@ details.adv{margin-top:12px}details.adv summary{cursor:pointer;color:var(--mute)
     <li><code>contract_size</code>, <code>min_lot</code> and <code>lot_step</code> per symbol. The defaults are common values, not confirmed for your broker.</li>
     <li><code>cost_bp</code>: your real spread plus commission in basis points. A wrong value makes the cost gate meaningless.</li>
     <li>Instruments: BTC, EURUSD, GBPUSD, USDJPY and the Volatility indices (1 second: <code>V10_1S</code> to <code>V250_1S</code>, 2 second: <code>V10</code> to <code>V100</code>), which run 24/7. The forex pairs are only checked on weekdays, 08:00 to 17:00 UTC (USDJPY from 00:00). USDJPY lot value is converted from yen to dollars using its price.</li><li>15 minutes is the default time frame: on 5 minutes the forex stops are tiny and most signals are filtered out as too small or too costly.</li></ul></details>
+  <details><summary>Telegram alerts</summary><ul>
+    <li>In Telegram, message @BotFather, send /newbot and copy the bot token.</li>
+    <li>Open your new bot and press Start, or send it any message.</li>
+    <li>Paste the token here, press Find chat ID, then Send test. If you already saved them in your other page on the same github.io address, press Import from other page instead.</li>
+    <li>The token stays in memory unless you tick Remember token on this device, which saves it in this browser. Never put it in the file or in GitHub. If it leaks, revoke it in @BotFather.</li></ul></details>
   <details><summary>Limits</summary><ul>
     <li>The tab must stay open and in the foreground.</li>
     <li>Nothing here is backtested. Treat signals as ideas, not predictions. This is not financial advice.</li></ul></details>
@@ -435,7 +444,7 @@ $("start").onclick=async()=>{
     if(want!==exp){err("Live trading not confirmed.");return;}}
   localStorage.setItem("deskbot_form",JSON.stringify({api:$("api").value,tf:$("tf").value,eqIn:$("eqIn").value,riskIn:$("riskIn").value,app,modeSel:"demo",cfg:$("cfg").value,bl:$("bl").value}));
   const api=new Deriv(cfg,{app,token,acct},live);
-  bot=new Bot(cfg,api,{live,dry,blackouts:$("bl").value});UI.bot=bot;UI.eq=[];UI.sz=null;UI.gate=[];UI.hist=[];UI.st={};UI.cnt={bars:0,sig:0,veto:0,skip:0};
+  bot=new Bot(cfg,api,{live,dry,blackouts:$("bl").value});UI.bot=bot;TG.save();TG.send(`Deriv Desk Bot is scanning ${Object.values(cfg.instruments).filter(i=>i.enabled).length} instruments on ${cfg.timeframe_sec/60} min candles. Signals only.`);UI.eq=[];UI.sz=null;UI.gate=[];UI.hist=[];UI.st={};UI.cnt={bars:0,sig:0,veto:0,skip:0};
   info(`starting ${live?"LIVE":"demo"} | ${dry?"DRY RUN":"orders enabled"} | risk ${cfg.risk_pct}%`);
   setRunning(true);await bot.run();setRunning(false);info("stopped. Open trades, if any, keep their server-side stop loss and take profit.");};
 $("stop").onclick=()=>{if(bot){bot.stopped=true;bot.api.close();}};
@@ -466,7 +475,7 @@ lane(n){const L=this.last[n];if(!L)return'<p class="mut" style="margin:24px 12px
   c.forEach((x,i)=>{const h=Math.max(1.5,Math.abs(rs[i])/mx*(mid-6)),u=rs[i]>=0;s+=`<rect x="${(off+i)*bw+bw*.15}" width="${bw*.7}" y="${u?mid-h:mid}" height="${h}" fill="${u?"var(--acc)":"var(--bad)"}" opacity=".85"/>`;});
   const cl=c.map(x=>x.close),lo=Math.min(...cl),hi=Math.max(...cl),rg=hi-lo||1;
   return s+`<polyline fill="none" stroke="${L.up?"var(--acc)":"var(--warn)"}" stroke-width="2" points="${cl.map((v,i)=>((off+i+.5)*bw).toFixed(1)+","+(mid+16-(v-lo)/rg*32).toFixed(1)).join(" ")}"/><line x1="${DW}" x2="${DW}" y1="0" y2="${H}" stroke="var(--ink)" stroke-width="2"/></svg>`;},
-signal(r){this.fill="";this.sigs.unshift(r);this.sigs=this.sigs.slice(0,100);try{localStorage.setItem("deskbot_signals",JSON.stringify(this.sigs));}catch{}this.sel=r.inst;this.alert(r);this.render();},
+signal(r){TG.send(TG.fmt(r));this.fill="";this.sigs.unshift(r);this.sigs=this.sigs.slice(0,100);try{localStorage.setItem("deskbot_signals",JSON.stringify(this.sigs));}catch{}this.sel=r.inst;this.alert(r);this.render();},
 alert(r){const a=$("alerts");if(a&&!a.checked)return;
   try{const ac=this.ctx;if(ac){const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=880;g.gain.value=.15;o.start();o.stop(ac.currentTime+.35);}}catch{}
   try{if(navigator.vibrate)navigator.vibrate([200,100,200]);}catch{}
@@ -534,6 +543,27 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-n]");if(t)
 (function(){const P=["00100000100","00010001000","00111111100","01101110110","11111111111","10111111101","10100000101","00011011000"];
   $("mark").innerHTML=`<svg viewBox="0 0 11 8" width="44" height="32" shape-rendering="crispEdges">${P.map((r,y)=>[...r].map((c,x)=>c==="1"?`<rect x="${x}" y="${y}" width="1" height="1"/>`:"").join("")).join("")}</svg>`;
   const tick=()=>{const d=new Date();$("hClock").textContent=d.toISOString().slice(11,19);$("hDate").textContent="UTC "+d.toISOString().slice(0,10);};tick();setInterval(tick,1000);UI.render();})();
+const TG={q:Promise.resolve(),
+  cfg(){return{tok:$("tgTok").value.replace(/\s+/g,""),chat:$("tgChat").value.trim()};},
+  async api(m,body){const r=await fetch(`https://api.telegram.org/bot${this.cfg().tok}/${m}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
+    const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw new Error(j.description||"HTTP "+r.status);return j.result;},
+  send(text,force){const{tok,chat}=this.cfg();if(!tok||!chat||(!force&&!$("tgOn").checked))return Promise.resolve(false);
+    this.q=this.q.then(async()=>{try{await this.api("sendMessage",{chat_id:chat,text});info("sent to Telegram");}catch(e){warn("Telegram failed: "+e.message);}await sleep(1100);});return this.q;},
+  fmt(r){return`${r.side==="long"?"\u{1F7E2} LONG":"\u{1F534} SHORT"} ${r.inst} (${r.tf})\nEntry ${r.entry}\nStop loss ${r.sl} (${r.sl_dist} away)\nTake profit ${r.tp} (${r.tp_dist} away)\nLots ${r.lots}, risk $${r.risk_usd} / reward $${r.reward_usd}\nSkip if price beyond ${r.max_entry}\n\nSignal only, not advice. Set SL and TP from your fill.`;},
+  save(){try{const{tok,chat}=this.cfg();localStorage.setItem("deskbot_tg",JSON.stringify({chat,tok:$("tgRem").checked?tok:""}));}catch{}}};
+try{const t=JSON.parse(localStorage.getItem("deskbot_tg")||"{}");if(t.chat)$("tgChat").value=t.chat;if(t.tok){$("tgTok").value=t.tok;$("tgRem").checked=true;}}catch{}
+try{const h=new URLSearchParams(location.hash.slice(1)),t=h.get("tgtok"),c=h.get("tgchat");
+  if(t||c){if(t){$("tgTok").value=t;$("tgRem").checked=true;}if(c)$("tgChat").value=c;TG.save();history.replaceState(null,"",location.pathname+location.search);info("Telegram settings loaded from the link and saved in this browser. Press Send test.");}}catch{}
+$("tgTest").onclick=async()=>{const{tok,chat}=TG.cfg();if(!tok||!chat){err("Enter the Telegram bot token and chat ID first.");return;}TG.save();await TG.send("Test message from Deriv Desk Bot. Signals will arrive here.",true);};
+$("tgFind").onclick=async()=>{if(!TG.cfg().tok){err("Enter the Telegram bot token first.");return;}
+  try{const u=await TG.api("getUpdates",{limit:20}),c=[...u].reverse().map(x=>(x.message||x.channel_post||x.my_chat_member||{}).chat).find(Boolean);
+    if(!c){warn("No messages found. Send any message to your bot in Telegram, then press this again.");return;}
+    $("tgChat").value=c.id;TG.save();info("Telegram chat found: "+(c.first_name||c.title||c.id));}
+  catch(e){warn("Telegram failed: "+e.message);}};
+$("tgImp").onclick=()=>{try{const o=JSON.parse(localStorage.getItem("cse_set")||"{}");
+  if(!o.tok&&!o.chat){warn("No Telegram settings found in this browser for this site. The other page must have been opened on the same web address (same github.io account).");return;}
+  if(o.tok)$("tgTok").value=o.tok;if(o.chat)$("tgChat").value=o.chat;TG.save();
+  info("Telegram settings imported ("+(o.tok?"token":"no token")+", "+(o.chat?"chat id":"no chat id")+"). Press Send test.");}catch(e){warn("Import failed: "+e.message);}};
 function syncTf(){DEFAULTS.timeframe_sec=+$("tf").value;UI.render();}
 $("tf").onchange=syncTf;syncTf();
 $("liveBar").hidden=true;
